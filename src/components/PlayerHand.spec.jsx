@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlayerHand } from './PlayerHand.jsx'
@@ -73,12 +72,7 @@ describe('PlayerHand', () => {
       contratTarget: 700,
       declarativeCards: ['sixieme-sens'],
     }
-    render(
-      <PlayerHand
-        player={{ hand: [] }}
-        activeTurnModifiers={activeTurnModifiers}
-      />
-    )
+    render(<PlayerHand player={{ hand: [] }} activeTurnModifiers={activeTurnModifiers} />)
 
     expect(screen.getByTestId('active-turn-modifiers')).toBeTruthy()
     expect(screen.getByText("🔼 L'Arrondi")).toBeTruthy()
@@ -125,9 +119,7 @@ describe('PlayerHand', () => {
 
     fireEvent.click(screen.getByTestId('hand-card-bouclier-0'))
     expect(screen.getByTestId('passive-prompt-note')).toBeTruthy()
-    expect(
-      screen.getByText("S'active automatiquement en réaction")
-    ).toBeTruthy()
+    expect(screen.getByText("S'active automatiquement en réaction")).toBeTruthy()
     expect(screen.queryByTestId('play-card-button')).toBeNull()
   })
 
@@ -283,9 +275,7 @@ describe('PlayerHand', () => {
       name: 'Alice',
       hand: ['aspirateur'],
     }
-    const { rerender } = render(
-      <PlayerHand player={player} lastTurnWasBust={false} />
-    )
+    const { rerender } = render(<PlayerHand player={player} lastTurnWasBust={false} />)
 
     fireEvent.click(screen.getByTestId('hand-card-aspirateur-0'))
     expect(screen.getByTestId('play-card-button').disabled).toBe(true)
@@ -299,9 +289,7 @@ describe('PlayerHand', () => {
       name: 'Alice',
       hand: ['echo'],
     }
-    const { rerender } = render(
-      <PlayerHand player={player} lastPlayedCardId={null} />
-    )
+    const { rerender } = render(<PlayerHand player={player} lastPlayedCardId={null} />)
 
     fireEvent.click(screen.getByTestId('hand-card-echo-0'))
     expect(screen.getByTestId('play-card-button').disabled).toBe(true)
@@ -328,11 +316,7 @@ describe('PlayerHand', () => {
   })
 
   it('gracefully handles missing player prop and unknown modifier card', () => {
-    render(
-      <PlayerHand
-        activeTurnModifiers={{ declarativeCards: ['custom-rule'] }}
-      />
-    )
+    render(<PlayerHand activeTurnModifiers={{ declarativeCards: ['custom-rule'] }} />)
     expect(screen.getByTestId('modifier-decl-custom-rule')).toBeTruthy()
     expect(screen.getByText('custom-rule')).toBeTruthy()
   })
@@ -361,14 +345,14 @@ describe('PlayerHand', () => {
     )
 
     // Short description on tile
-    expect(
-      screen.getByText('Pendant votre tour : vole 500 pts au leader actuel.')
-    ).toBeTruthy()
+    expect(screen.getByText('Pendant votre tour : vole 500 pts au leader actuel.')).toBeTruthy()
 
     // Open action panel for full description
     fireEvent.click(screen.getByTestId('hand-card-pickpocket-0'))
     expect(
-      screen.getByText(/vole 500 points au joueur actuellement en tête \(si ce leader a au moins 500 points/)
+      screen.getByText(
+        /vole 500 points au joueur actuellement en tête \(si ce leader a au moins 500 points/
+      )
     ).toBeTruthy()
   })
 
@@ -428,5 +412,85 @@ describe('PlayerHand', () => {
     )
     fireEvent.click(screen.getByTestId('hand-card-pickpocket-0'))
     expect(screen.getByTestId('play-card-button').disabled).toBe(true)
+  })
+
+  it('supports echo copying targeted cards (gel and main-faible) and enforces their constraints', () => {
+    const onPlayCard = vi.fn()
+    const player = {
+      name: 'Alice',
+      score: 1000,
+      hand: ['echo'],
+    }
+
+    const { rerender } = render(
+      <PlayerHand
+        player={player}
+        players={dummyPlayers}
+        currentPlayerIndex={0}
+        lastPlayedCardId="gel"
+        onPlayCard={onPlayCard}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('hand-card-echo-0'))
+    expect(screen.getByTestId('echo-target-card').textContent).toBe('Copie : 🧊 Le Gel')
+    fireEvent.change(screen.getByTestId('target-player-select'), { target: { value: '2' } })
+    fireEvent.click(screen.getByTestId('play-card-button'))
+    expect(onPlayCard).toHaveBeenCalledWith('echo', { targetIndex: 2, refuseGage: false })
+
+    // Echo copying main-faible shows refuseGage checkbox
+    rerender(
+      <PlayerHand
+        player={player}
+        players={dummyPlayers}
+        currentPlayerIndex={0}
+        lastPlayedCardId="main-faible"
+        onPlayCard={onPlayCard}
+      />
+    )
+    fireEvent.click(screen.getByTestId('hand-card-echo-0'))
+    fireEvent.click(screen.getByTestId('refuse-gage-checkbox'))
+    fireEvent.click(screen.getByTestId('play-card-button'))
+    expect(onPlayCard).toHaveBeenCalledWith('echo', { targetIndex: 2, refuseGage: true })
+
+    // Echo copying offensive card (gel) is disabled in Red Zone
+    rerender(
+      <PlayerHand
+        player={{ name: 'Alice', score: 92000, hand: ['echo'] }}
+        players={dummyPlayers}
+        currentPlayerIndex={0}
+        lastPlayedCardId="gel"
+        redZoneEnabled={true}
+        redZoneThreshold={90000}
+        onPlayCard={onPlayCard}
+      />
+    )
+    fireEvent.click(screen.getByTestId('hand-card-echo-0'))
+    expect(screen.getByTestId('play-card-button').disabled).toBe(true)
+
+    // Echo copying aspirateur is disabled when lastTurnWasBust is false
+    rerender(
+      <PlayerHand
+        player={player}
+        players={dummyPlayers}
+        currentPlayerIndex={0}
+        lastPlayedCardId="aspirateur"
+        lastTurnWasBust={false}
+        onPlayCard={onPlayCard}
+      />
+    )
+    expect(screen.getByTestId('play-card-button').disabled).toBe(true)
+
+    rerender(
+      <PlayerHand
+        player={player}
+        players={dummyPlayers}
+        currentPlayerIndex={0}
+        lastPlayedCardId="aspirateur"
+        lastTurnWasBust={true}
+        onPlayCard={onPlayCard}
+      />
+    )
+    expect(screen.getByTestId('play-card-button').disabled).toBe(false)
   })
 })

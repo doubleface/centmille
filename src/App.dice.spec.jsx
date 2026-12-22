@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import React from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
@@ -18,7 +17,7 @@ afterEach(() => {
 })
 
 function seed(faces) {
-  const values = faces.map(face => (face - 0.5) / 6)
+  const values = faces.map((face) => (face - 0.5) / 6)
   random.mockImplementation(() => {
     if (!values.length) throw new Error('Unexpected random draw')
     return values.shift()
@@ -46,7 +45,10 @@ function tray() {
 }
 
 describe('parcours App → hook → Game → stockage, sans mocks métier', () => {
-  it.each(['cent-mille', 'dix-mille-bonus'])('préserve les cartes et le score physique effectif %s, recharge puis annule', mode => {
+  it.each([
+    'cent-mille',
+    'dix-mille-bonus',
+  ])('préserve les cartes et le score physique effectif %s, recharge puis annule', (mode) => {
     const game = new Game(['Alice', 'Bob'], { mode })
     game.players[0].hand = ['arrondi', 'doubleur']
     let view = mountGame(game)
@@ -68,7 +70,7 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     click('Valider')
     expect(saved().players[0].score).toBe(1200)
     expect(saved().currentPlayerIndex).toBe(1)
-    expect(saved().events.filter(event => event.type === 'score')).toEqual([
+    expect(saved().events.filter((event) => event.type === 'score')).toEqual([
       { type: 'score', player: 'Alice', turnScore: 1200, cumulative: 1200 },
     ])
     undo()
@@ -166,7 +168,9 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     seed([2, 3])
     click('Continuer · 2 dés')
     expect(screen.getByText(/500 points perdus/)).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirmer la broucouille' }))
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Confirmer la broucouille' })
+    )
     expect(saved().currentPlayerIndex).toBe(0)
     expect(saved().events).toEqual([])
     click('Confirmer la broucouille')
@@ -225,7 +229,9 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(screen.queryByRole('button', { name: /Continuer/ })).toBeNull()
     expect(saved().diceTurn.total).toBe(500)
     expect(saved().events).toEqual([])
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirmer l’échec (dépassement)' }))
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Confirmer l’échec (dépassement)' })
+    )
     click('Confirmer l’échec (dépassement)')
     expect(saved().players[0].score).toBe(9800)
     expect(saved().events).toContainEqual({ type: 'bust', player: 'Alice' })
@@ -306,7 +312,12 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     click('Arrêter et marquer')
     expect(saved().players[1].score).toBe(500)
     expect(saved().players[1].hasOpened).toBe(true)
-    expect(saved().events.at(-1)).toEqual({ type: 'score', player: 'Bob', turnScore: 500, cumulative: 500 })
+    expect(saved().events.at(-1)).toEqual({
+      type: 'score',
+      player: 'Bob',
+      turnScore: 500,
+      cumulative: 500,
+    })
     undo()
     expect(saved().players[1].score).toBe(0)
     expect(saved().players[1].hasOpened).toBe(false)
@@ -371,7 +382,7 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     seed([1, 1, 5, 2, 3])
     click('Lancer les 5 dés')
     fireEvent.click(screen.getByTestId('hand-card-cameleon-0'))
-    expect(screen.getAllByRole('option').map(option => option.textContent)).toContain('Dé 3 : 5')
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toContain('Dé 3 : 5')
     fireEvent.change(screen.getByLabelText('Dé du dernier lancer'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText('Nouvelle face'), { target: { value: '1' } })
     const before = saved().diceTurn
@@ -402,8 +413,10 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
   })
 
   it.each([
-    ['cent-mille', 1, 1000], ['cent-mille', 5, 500],
-    ['dix-mille-bonus', 1, 1000], ['dix-mille-bonus', 5, 500],
+    ['cent-mille', 1, 1000],
+    ['cent-mille', 5, 500],
+    ['dix-mille-bonus', 1, 1000],
+    ['dix-mille-bonus', 5, 500],
   ])('App %s : choix Aimant%i, cumul%i, recharge, vraie validation et Undo', (mode, face, total) => {
     const game = new Game(['Alice', 'Bob'], { mode })
     game.players[0].validateTurn(500)
@@ -411,7 +424,9 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     let view = mountGame(game)
     useVirtualDice()
     fireEvent.click(screen.getByTestId('hand-card-aimant-0'))
-    fireEvent.change(screen.getByLabelText('Valeur regroupée par main'), { target: { value: String(face) } })
+    fireEvent.change(screen.getByLabelText('Valeur regroupée par main'), {
+      target: { value: String(face) },
+    })
     click('Utiliser')
     click('Compris !')
     expect(saved().activeTurnModifiers.aimantFace).toBe(face)
@@ -469,15 +484,22 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(saved().activeTableEvent.remainingTurns).toBe(2)
   })
 
-  it.each(['contrat', 'aimant'])('Écho de %s utilise un vrai choix de carte, persiste et modifie le score', (copied) => {
+  it.each([
+    'contrat',
+    'aimant',
+  ])('Écho de %s utilise un vrai choix de carte, persiste et modifie le score', (copied) => {
     const game = new Game(['Alice', 'Bob'], { mode: 'dix-mille-bonus' })
     game.players[0].hand = ['echo']
     game.lastPlayedCardId = copied
     mountGame(game)
     useVirtualDice()
     fireEvent.click(screen.getByTestId('hand-card-echo-0'))
-    if (copied === 'contrat') fireEvent.change(screen.getByTestId('contrat-target-input'), { target: { value: '600' } })
-    else fireEvent.change(screen.getByLabelText('Valeur regroupée par main'), { target: { value: '5' } })
+    if (copied === 'contrat')
+      fireEvent.change(screen.getByTestId('contrat-target-input'), { target: { value: '600' } })
+    else
+      fireEvent.change(screen.getByLabelText('Valeur regroupée par main'), {
+        target: { value: '5' },
+      })
     click('Utiliser')
     while (screen.queryByRole('button', { name: 'Compris !' })) click('Compris !')
     expect(saved().players[0].hand).toEqual([])
@@ -496,13 +518,17 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(saved().diceTurn).toEqual(turn)
   })
 
-  it.each(['contrat', 'tout-ou-rien'])('%s : annonce l’échec réel plutôt qu’un score fictif, puis confirme la sanction', (card) => {
+  it.each([
+    'contrat',
+    'tout-ou-rien',
+  ])('%s : annonce l’échec réel plutôt qu’un score fictif, puis confirme la sanction', (card) => {
     const game = new Game(['Alice', 'Bob'], { mode: 'dix-mille-bonus' })
     game.players[0].hand = [card]
     mountGame(game)
     useVirtualDice()
     fireEvent.click(screen.getByTestId(`hand-card-${card}-0`))
-    if (card === 'contrat') fireEvent.change(screen.getByTestId('contrat-target-input'), { target: { value: '600' } })
+    if (card === 'contrat')
+      fireEvent.change(screen.getByTestId('contrat-target-input'), { target: { value: '600' } })
     click('Utiliser')
     click('Compris !')
     seed([5, 5, 5, 2, 3])
@@ -554,7 +580,12 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     seed([2, 3, 4, 6])
     click('Continuer · 4 dés')
     fireEvent.click(screen.getByTestId('hand-card-convertisseur-0'))
-    expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Dé 2 : 2', 'Dé 3 : 3', 'Dé 4 : 4', 'Dé 5 : 6'])
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Dé 2 : 2',
+      'Dé 3 : 3',
+      'Dé 4 : 4',
+      'Dé 5 : 6',
+    ])
     expect(screen.queryByLabelText('Nouvelle face')).toBeNull()
     click('Utiliser')
     click('Compris !')
@@ -569,7 +600,7 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     const game = new Game(['Alice', 'Bob'], { mode: 'dix-mille-bonus', rng: () => 0 })
     game.players[1].hand = ['aspirateur']
     game.setDiceMode('virtual')
-    let values = [5, 5, 5, 2, 3, 2, 3].map(face => (face - 0.5) / 6)
+    const values = [5, 5, 5, 2, 3, 2, 3].map((face) => (face - 0.5) / 6)
     game.rng = () => values.shift()
     game.rollDice()
     game.rollDice()
@@ -596,13 +627,16 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(saved().players[1].hasOpened).toBe(true)
   })
 
-  it.each([false, true])('R8 App : refus atomique %s, reload et vraie issue virtuelle avec lancer obligatoire', multiplier => {
+  it.each([
+    false,
+    true,
+  ])('R8 App : refus atomique %s, reload et vraie issue virtuelle avec lancer obligatoire', (multiplier) => {
     const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille', rng: () => 0.99 })
     game.players[1].validateTurn(multiplier ? 98500 : 99700)
     game.players[1].hand = multiplier ? ['aspirateur', 'doubleur'] : ['aspirateur']
     game.setDiceMode('virtual')
-    const values = [1, 1, 1, 2, 3, 2, 3].map(face => (face - 0.5) / 6)
-    game.rng = () => values.length ? values.shift() : 0.99
+    const values = [1, 1, 1, 2, 3, 2, 3].map((face) => (face - 0.5) / 6)
+    game.rng = () => (values.length ? values.shift() : 0.99)
     game.rollDice()
     game.rollDice()
     game.finishDiceTurn()
@@ -636,19 +670,23 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
   })
 
   it.each([
-    ['teleporteur', false], ['teleporteur', true],
-    ['pickpocket', false], ['pickpocket', true],
+    ['teleporteur', false],
+    ['teleporteur', true],
+    ['pickpocket', false],
+    ['pickpocket', true],
   ])('R10 App trois joueurs : %s copié=%s, carte conservée au refus/reload et continuation réelle', (card, copied) => {
     const game = new Game(['Alice', 'Bob', 'Charlie'], {
-      mode: 'cent-mille', redZoneEnabled: card === 'teleporteur', rng: () => 0.99,
+      mode: 'cent-mille',
+      redZoneEnabled: card === 'teleporteur',
+      rng: () => 0.99,
     })
     if (copied) game.players[0].validateTurn(98500)
     game.players[1].validateTurn(copied ? 97500 : 98500)
     game.players[2].validateTurn(99500)
     game.players[1].hand = copied ? ['aspirateur', card, 'echo'] : ['aspirateur', card]
     game.setDiceMode('virtual')
-    const values = [1, 1, 1, 2, 3, 2, 3].map(face => (face - 0.5) / 6)
-    game.rng = () => values.length ? values.shift() : 0.99
+    const values = [1, 1, 1, 2, 3, 2, 3].map((face) => (face - 0.5) / 6)
+    game.rng = () => (values.length ? values.shift() : 0.99)
     game.rollDice()
     game.rollDice()
     game.finishDiceTurn()
@@ -678,7 +716,10 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(saved().currentPlayerIndex).toBe(2)
   })
 
-  it.each(['cent-mille', 'dix-mille-bonus'])('ouvre les dés Bonus %s sans l’ancien avertissement de règles non tranchées', mode => {
+  it.each([
+    'cent-mille',
+    'dix-mille-bonus',
+  ])('ouvre les dés Bonus %s sans l’ancien avertissement de règles non tranchées', (mode) => {
     mountGame(new Game(['Alice', 'Bob'], { mode }))
     expect(screen.getByRole('radio', { name: 'Virtuels' }).disabled).toBe(false)
     expect(screen.queryByText(/attendent une précision/)).toBeNull()
@@ -686,5 +727,17 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     useVirtualDice()
     expect(tray()).toBeTruthy()
     expect(saved().diceMode).toBe('virtual')
+  })
+
+  it('ignore un changement de mode de dés après victoire', () => {
+    const game = new Game(['Alice', 'Bob'])
+    game.players[0].hasOpened = true
+    game.players[0].score = 9500
+    game.players[0].checkpointHistory = [0, 9500]
+    game.recordTurn(500)
+    mountGame(game)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Virtuels' }))
+    expect(saved().diceMode).toBe('physical')
   })
 })

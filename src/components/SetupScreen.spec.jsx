@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SetupScreen } from './SetupScreen.jsx'
@@ -56,6 +55,35 @@ describe('SetupScreen', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
+  it('blocks duplicate player names case-insensitively and avoids duplicates when adding after removal', () => {
+    const onStart = vi.fn()
+    render(<SetupScreen onStart={onStart} />)
+
+    const input1 = screen.getByDisplayValue('Joueur 1')
+    const input2 = screen.getByDisplayValue('Joueur 2')
+    fireEvent.change(input1, { target: { value: 'Alice' } })
+    fireEvent.change(input2, { target: { value: ' alice ' } })
+
+    expect(screen.getByTestId('duplicate-players-error').textContent).toBe(
+      'Les noms des joueurs doivent être différents.'
+    )
+    const submitBtn = screen.getByText('Commencer la partie')
+    expect(submitBtn.disabled).toBe(true)
+    fireEvent.submit(submitBtn.closest('form'))
+    expect(onStart).not.toHaveBeenCalled()
+
+    // Reset to valid unique names, add a 3rd, remove the 2nd, add another -> should not duplicate Joueur 3
+    fireEvent.change(input1, { target: { value: 'Joueur 1' } })
+    fireEvent.change(input2, { target: { value: 'Joueur 2' } })
+    fireEvent.click(screen.getByText('+ Ajouter un joueur'))
+    expect(screen.getByDisplayValue('Joueur 3')).toBeTruthy()
+
+    fireEvent.click(screen.getByLabelText('Supprimer joueur 2'))
+    fireEvent.click(screen.getByText('+ Ajouter un joueur'))
+    expect(screen.getByDisplayValue('Joueur 4')).toBeTruthy()
+    expect(screen.queryByTestId('duplicate-players-error')).toBeNull()
+  })
+
   it('selects input text on focus', () => {
     const onStart = vi.fn()
     render(<SetupScreen onStart={onStart} />)
@@ -99,7 +127,9 @@ describe('SetupScreen', () => {
 
     const dixMilleBonusBtn = screen.getByTestId('mode-dix-mille-bonus')
     expect(dixMilleBonusBtn.textContent).toContain('🎁 Dix Mille Bonus (10 000)')
-    expect(dixMilleBonusBtn.textContent).toContain('Avant-goût : cartes, nombres magiques et succès')
+    expect(dixMilleBonusBtn.textContent).toContain(
+      'Avant-goût : cartes, nombres magiques et succès'
+    )
 
     fireEvent.click(dixMilleBonusBtn)
 

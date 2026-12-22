@@ -3,3 +3,6 @@
 
 ## Tasks
 - [x] Ajouter un son lorsqu'il y a une rétrogradation <!-- pi-todo-md:id=1 -->
+- [x] Lot 1 — Correctifs & hygiène (voir docs/ameliorations.md) <!-- pi-todo-md:id=2 -->
+- [ ] Lot 2 — Gameplay & UX de table (voir docs/ameliorations.md) <!-- pi-todo-md:id=3 -->
+- [ ] Lot 3 — Dés virtuels, PWA & fond technique (voir docs/ameliorations.md) <!-- pi-todo-md:id=4 -->

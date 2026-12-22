@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RevealModal } from './RevealModal.jsx'
@@ -31,12 +30,7 @@ describe('RevealModal', () => {
         firstDiscovery: true,
       }
 
-      render(
-        <RevealModal
-          revealEvent={revealEvent}
-          onDismissReveal={onDismissReveal}
-        />
-      )
+      render(<RevealModal revealEvent={revealEvent} onDismissReveal={onDismissReveal} />)
 
       expect(screen.getByTestId('reveal-modal')).toBeTruthy()
       expect(screen.getByTestId('reveal-discovery-badge')).toBeTruthy()
@@ -143,7 +137,9 @@ describe('RevealModal', () => {
 
       expect(screen.getByText('🩹 Consolation pour Bob')).toBeTruthy()
       expect(
-        screen.getByText(/Après cette chute difficile, Bob reçoit une carte de consolation : 🔼 L'Arrondi/)
+        screen.getByText(
+          /Après cette chute difficile, Bob reçoit une carte de consolation : 🔼 L'Arrondi/
+        )
       ).toBeTruthy()
     })
 
@@ -156,9 +152,7 @@ describe('RevealModal', () => {
       render(<RevealModal revealEvent={revealEvent} />)
 
       expect(screen.getByText('👑 Prime de la Couronne !')).toBeTruthy()
-      expect(
-        screen.getByText(/Alice a fait chuter le porteur de la couronne \(Bob\)/)
-      ).toBeTruthy()
+      expect(screen.getByText(/Alice a fait chuter le porteur de la couronne \(Bob\)/)).toBeTruthy()
     })
 
     it('renders crown-changed event', () => {
@@ -264,12 +258,7 @@ describe('RevealModal', () => {
         choices: ['doubleur', 'gel'],
       }
 
-      render(
-        <RevealModal
-          revealEvent={revealEvent}
-          pendingInteraction={pendingInteraction}
-        />
-      )
+      render(<RevealModal revealEvent={revealEvent} pendingInteraction={pendingInteraction} />)
 
       expect(screen.getByText(/Alice pioche 🛡️ Le Bouclier/)).toBeTruthy()
       expect(screen.queryByText(/La Grande Réponse/)).toBeNull()
@@ -294,7 +283,9 @@ describe('RevealModal', () => {
 
       expect(screen.getByText("🏗️ Privilège de l'Architecte")).toBeTruthy()
       expect(
-        screen.getByText(/Alice \(Architecte\) choisit 1 des 3 cartes à offrir à Charlie \(Dernier\)/)
+        screen.getByText(
+          /Alice \(Architecte\) choisit 1 des 3 cartes à offrir à Charlie \(Dernier\)/
+        )
       ).toBeTruthy()
 
       const choiceBtn = screen.getByTestId('choice-bouclier')
@@ -355,12 +346,7 @@ describe('RevealModal', () => {
         choices: ['arrondi', 'doubleur', 'gel'],
       }
 
-      render(
-        <RevealModal
-          pendingInteraction={pendingInteraction}
-          mode="dix-mille-bonus"
-        />
-      )
+      render(<RevealModal pendingInteraction={pendingInteraction} mode="dix-mille-bonus" />)
 
       expect(screen.getByText('✋ Main pleine')).toBeTruthy()
       expect(
@@ -461,9 +447,7 @@ describe('RevealModal', () => {
     })
 
     it('returns null for unknown pendingInteraction type', () => {
-      const { container } = render(
-        <RevealModal pendingInteraction={{ type: 'unknown-type' }} />
-      )
+      const { container } = render(<RevealModal pendingInteraction={{ type: 'unknown-type' }} />)
       expect(container.firstChild).toBeNull()
     })
   })

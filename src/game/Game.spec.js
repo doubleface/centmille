@@ -5,6 +5,7 @@ describe('Game', () => {
   it('rejects invalid constructor and options', () => {
     expect(() => new Game(['Alice'])).toThrow('Game requires at least 2 players')
     expect(() => new Game(['Alice', ''])).toThrow('Player names must be non-empty strings')
+    expect(() => new Game(['Alice', ' alice '])).toThrow('Player names must be unique')
     expect(() => new Game(['Alice', 'Bob'], { targetScore: 0 })).toThrow(
       'targetScore must be a positive integer'
     )
@@ -533,6 +534,32 @@ describe('Game', () => {
       game.playCard('echo')
       expect(game.activeTurnModifiers.arrondi).toBe(true)
       expect(game.lastPlayedCardId).toBe('arrondi') // echo does not overwrite lastPlayedCardId
+    })
+
+    it('enforces target, red zone and aspirateur rules on echo based on copied card', () => {
+      const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+      const [alice, bob] = game.players
+
+      // Echo copying targeted card (gel) requires valid targetIndex
+      game.lastPlayedCardId = 'gel'
+      alice.hand.push('echo')
+      expect(() => game.playCard('echo')).toThrow('Invalid target player')
+      game.playCard('echo', { targetIndex: 1 })
+      expect(bob.status.frozen).toBe(true)
+
+      // Echo copying offensive card (gel) is blocked in Red Zone
+      alice.score = 90000
+      alice.hand.push('echo')
+      expect(() => game.playCard('echo', { targetIndex: 1 })).toThrow(
+        'Cannot play offensive card in Red Zone'
+      )
+
+      // Echo copying aspirateur requires previous turn to be a bust
+      alice.score = 1000
+      game.lastPlayedCardId = 'aspirateur'
+      game.lastTurnWasBust = false
+      alice.hand.push('echo')
+      expect(() => game.playCard('echo')).toThrow('Previous turn was not a bust')
     })
   })
 
@@ -1563,8 +1590,130 @@ describe('Game', () => {
       game.resolvePendingInteraction({ cardId: 'miroir' })
       expect(alice.score).toBe(1000)
       expect(game.pendingInteractions).toContainEqual(
-        expect.objectContaining({ type: 'defensive-reaction', victimIndex: 0 })
+        expect.objectContaining({
+          type: 'defensive-reaction',
+          victimIndex: 0,
+          checkpointHistoryBefore: [0, 1000, 2000],
+        })
       )
+
+      // Resolving attacker's bouclier fully restores score and checkpointHistory
+      game.resolvePendingInteraction({ cardId: 'bouclier' })
+      expect(alice.score).toBe(2000)
+      expect(alice.checkpointHistory).toEqual([0, 1000, 2000])
+    })
+
+    it('restores attacker history for parachute and triggers cascades on miroir reflection', () => {
+      // 1. Attacker uses parachute after miroir reflection
+      const gameParachute = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+      gameParachute.players[0].score = 1500
+      gameParachute.players[0].checkpointHistory = [0, 1000, 1500]
+      gameParachute.players[0].previousCheckpointScore = 1000
+      gameParachute.players[0].hand.push('parachute')
+      gameParachute.players[1].hand.push('miroir')
+      gameParachute.pendingInteractions.push({
+        type: 'defensive-reaction',
+        victimIndex: 1,
+        attackerIndex: 0,
+        from: 1000,
+        to: 500,
+        checkpointHistoryBefore: [0, 500, 1000],
+        availableCards: ['miroir'],
+      })
+      gameParachute.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(gameParachute.players[0].score).toBe(1000)
+      gameParachute.resolvePendingInteraction({ cardId: 'parachute' })
+      expect(gameParachute.players[0].score).toBe(1300)
+      expect(gameParachute.players[0].checkpointHistory).toEqual([0, 1000, 1300])
+
+      // 2. Miroir reflection triggers cascade collision on a 3rd player (with defensive reaction)
+      const gameCascade = new Game(['Alice', 'Bob', 'Charlie'], {
+        mode: 'cent-mille',
+        rng: () => 0.99,
+      })
+      const [alice, bob, charlie] = gameCascade.players
+      alice.score = 2000
+      alice.checkpointHistory = [0, 1000, 2000]
+      bob.score = 2000
+      bob.checkpointHistory = [0, 1000, 2000]
+      bob.hand.push('miroir')
+      charlie.score = 1000
+      charlie.checkpointHistory = [0, 500, 1000]
+      charlie.hand.push('bouclier')
+      gameCascade.pendingInteractions.push({
+        type: 'defensive-reaction',
+        victimIndex: 1,
+        attackerIndex: 0,
+        from: 2000,
+        to: 1000,
+        checkpointHistoryBefore: [0, 1000, 2000],
+        availableCards: ['miroir'],
+      })
+
+      const events = gameCascade.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(alice.score).toBe(1000)
+      expect(charlie.score).toBe(500)
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: 'downgrade', player: 'Charlie', from: 1000, to: 500 })
+      )
+      expect(gameCascade.pendingInteractions).toContainEqual(
+        expect.objectContaining({
+          type: 'defensive-reaction',
+          victimIndex: 2,
+          attackerIndex: 0,
+          checkpointHistoryBefore: [0, 500, 1000],
+          availableCards: ['bouclier'],
+        })
+      )
+    })
+
+    it('respects treve and tempete during miroir reflection cascades', () => {
+      // Treve prevents cascade
+      const gameTreve = new Game(['Alice', 'Bob', 'Charlie'], {
+        mode: 'cent-mille',
+        rng: () => 0.99,
+      })
+      gameTreve.activeTableEvent = { id: 'treve', remainingTurns: 2 }
+      gameTreve.players[0].score = 2000
+      gameTreve.players[0].checkpointHistory = [0, 1000, 2000]
+      gameTreve.players[1].hand.push('miroir')
+      gameTreve.players[2].score = 1000
+      gameTreve.players[2].checkpointHistory = [0, 500, 1000]
+      gameTreve.pendingInteractions.push({
+        type: 'defensive-reaction',
+        victimIndex: 1,
+        attackerIndex: 0,
+        from: 2000,
+        to: 1000,
+        checkpointHistoryBefore: [0, 1000, 2000],
+        availableCards: ['miroir'],
+      })
+      gameTreve.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(gameTreve.players[0].score).toBe(1000)
+      expect(gameTreve.players[2].score).toBe(1000)
+
+      // Tempete drops cascaded victim by 2 checkpoints
+      const gameTempete = new Game(['Alice', 'Bob', 'Charlie'], {
+        mode: 'cent-mille',
+        rng: () => 0.99,
+      })
+      gameTempete.activeTableEvent = { id: 'tempete', remainingTurns: 2 }
+      gameTempete.players[0].score = 2000
+      gameTempete.players[0].checkpointHistory = [0, 1000, 2000]
+      gameTempete.players[1].hand.push('miroir')
+      gameTempete.players[2].score = 1000
+      gameTempete.players[2].checkpointHistory = [0, 500, 1000]
+      gameTempete.pendingInteractions.push({
+        type: 'defensive-reaction',
+        victimIndex: 1,
+        attackerIndex: 0,
+        from: 2000,
+        to: 1000,
+        checkpointHistoryBefore: [0, 1000, 2000],
+        availableCards: ['miroir'],
+      })
+      gameTempete.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(gameTempete.players[2].score).toBe(0)
     })
 
     it('throws on unknown pending interaction type', () => {

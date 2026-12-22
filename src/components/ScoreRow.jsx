@@ -1,5 +1,3 @@
-import React from 'react'
-
 export const ScoreRow = ({ label, variant = 'normal', isDowngraded = false, bustCount = 0 }) => {
   const rowClassName = `score-row ${isDowngraded ? 'downgrade' : ''}`.trim()
   const bustMarks = bustCount > 0 ? '✗'.repeat(bustCount) : ''

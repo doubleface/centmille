@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { ACHIEVEMENTS } from '../game/achievements.js'
 import { CARDS, getCardDescriptions } from '../game/cardsCatalog.js'
 import { resolveGameMode } from '../game/GameMode.js'
@@ -17,12 +17,7 @@ function CardThumbnail({ image, alt, emoji }) {
   }
 
   return (
-    <img
-      src={image}
-      alt={alt}
-      className="grimoire-item__img"
-      onError={() => setHasError(true)}
-    />
+    <img src={image} alt={alt} className="grimoire-item__img" onError={() => setHasError(true)} />
   )
 }
 
@@ -89,10 +84,7 @@ export function GrimoireModal({
 
         <div className="grimoire-modal__body">
           {/* Section 1: Cartes */}
-          <section
-            className="grimoire-section"
-            data-testid="grimoire-section-cards"
-          >
+          <section className="grimoire-section" data-testid="grimoire-section-cards">
             <h3 className="grimoire-section__title">
               🃏 Cartes ({discoveredCardsCount}/{filteredCards.length})
             </h3>
@@ -129,11 +121,7 @@ export function GrimoireModal({
                     data-testid={`grimoire-card-${card.id}`}
                   >
                     <div className="grimoire-item__thumbnail">
-                      <CardThumbnail
-                        image={card.image}
-                        alt={card.name}
-                        emoji={card.emoji}
-                      />
+                      <CardThumbnail image={card.image} alt={card.name} emoji={card.emoji} />
                     </div>
                     <div className="grimoire-item__body">
                       <div className="grimoire-item__name">{card.name}</div>
@@ -148,10 +136,7 @@ export function GrimoireModal({
           </section>
 
           {/* Section 2: Nombres magiques */}
-          <section
-            className="grimoire-section"
-            data-testid="grimoire-section-magic"
-          >
+          <section className="grimoire-section" data-testid="grimoire-section-magic">
             <h3 className="grimoire-section__title">
               🔮 Nombres magiques ({discoveredMagicCount}/{filteredMagic.length})
             </h3>
@@ -190,9 +175,7 @@ export function GrimoireModal({
                     </div>
                     <div className="grimoire-item__body">
                       <div className="grimoire-item__name">{magic.name}</div>
-                      <div className="grimoire-item__desc">
-                        {magic.description}
-                      </div>
+                      <div className="grimoire-item__desc">{magic.description}</div>
                     </div>
                   </div>
                 )
@@ -201,13 +184,9 @@ export function GrimoireModal({
           </section>
 
           {/* Section 3: Événements de table */}
-          <section
-            className="grimoire-section"
-            data-testid="grimoire-section-events"
-          >
+          <section className="grimoire-section" data-testid="grimoire-section-events">
             <h3 className="grimoire-section__title">
-              🌍 Événements de table ({discoveredEventsCount}/
-              {filteredEvents.length})
+              🌍 Événements de table ({discoveredEventsCount}/{filteredEvents.length})
             </h3>
             <div className="grimoire-grid">
               {filteredEvents.map((event) => {
@@ -244,9 +223,7 @@ export function GrimoireModal({
                     </div>
                     <div className="grimoire-item__body">
                       <div className="grimoire-item__name">{event.name}</div>
-                      <div className="grimoire-item__desc">
-                        {event.description}
-                      </div>
+                      <div className="grimoire-item__desc">{event.description}</div>
                     </div>
                   </div>
                 )
@@ -255,10 +232,7 @@ export function GrimoireModal({
           </section>
 
           {/* Section 4: Succès */}
-          <section
-            className="grimoire-section"
-            data-testid="grimoire-section-achievements"
-          >
+          <section className="grimoire-section" data-testid="grimoire-section-achievements">
             <h3 className="grimoire-section__title">
               🏆 Succès ({discoveredAchievementsCount}/{filteredAchievements.length})
             </h3>
@@ -297,9 +271,7 @@ export function GrimoireModal({
                     </div>
                     <div className="grimoire-item__body">
                       <div className="grimoire-item__name">{ach.name}</div>
-                      <div className="grimoire-item__desc">
-                        {ach.description}
-                      </div>
+                      <div className="grimoire-item__desc">{ach.description}</div>
                     </div>
                   </div>
                 )

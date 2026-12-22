@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { findCard, getCardDescriptions } from '../game/cardsCatalog.js'
 import { resolveGameMode } from '../game/GameMode.js'
 
@@ -13,14 +13,7 @@ function CardThumbnail({ image, alt, emoji }) {
     )
   }
 
-  return (
-    <img
-      src={image}
-      alt={alt}
-      className="card-tile__img"
-      onError={() => setHasError(true)}
-    />
-  )
+  return <img src={image} alt={alt} className="card-tile__img" onError={() => setHasError(true)} />
 }
 
 export function PlayerHand({
@@ -90,7 +83,10 @@ export function PlayerHand({
       const card = findCard(cardId)
       activeModifiersList.push({
         id: `decl-${cardId}`,
-        label: cardId === 'aimant' && activeTurnModifiers.aimantFace ? `${card.name} (${activeTurnModifiers.aimantFace})` : (card?.name ?? cardId),
+        label:
+          cardId === 'aimant' && activeTurnModifiers.aimantFace
+            ? `${card.name} (${activeTurnModifiers.aimantFace})`
+            : (card?.name ?? cardId),
       })
     }
   }
@@ -98,8 +94,14 @@ export function PlayerHand({
   const selectedCardId = selectedIndex !== null ? hand[selectedIndex] : null
   const selectedCard = selectedCardId ? findCard(selectedCardId) : null
   const diceCardId = selectedCardId === 'echo' ? lastPlayedCardId : selectedCardId
+  const effectCard = diceCardId ? findCard(diceCardId) : null
+  const isTargeted = effectCard?.activation === 'instant-target'
   const needsDie = diceTurn && ['convertisseur', 'cameleon'].includes(diceCardId)
-  const eligibleDice = needsDie ? diceTurn.lastRollIndices.filter((index) => diceCardId === 'cameleon' || !diceTurn.dice[index].kept) : []
+  const eligibleDice = needsDie
+    ? diceTurn.lastRollIndices.filter(
+        (index) => diceCardId === 'cameleon' || !diceTurn.dice[index].kept
+      )
+    : []
   const effectiveDieIndex = eligibleDice.includes(dieIndex) ? dieIndex : eligibleDice[0]
 
   const handleCardClick = (index) => {
@@ -119,11 +121,11 @@ export function PlayerHand({
     if (
       redZoneEnabled &&
       (player?.score ?? 0) >= redZoneThreshold &&
-      selectedCard.isOffensive
+      (selectedCard.isOffensive || effectCard?.isOffensive)
     ) {
       return true
     }
-    if (selectedCard.id === 'aspirateur' && !lastTurnWasBust) {
+    if (diceCardId === 'aspirateur' && !lastTurnWasBust) {
       return true
     }
     if (selectedCard.id === 'echo' && !lastPlayedCardId) {
@@ -137,10 +139,7 @@ export function PlayerHand({
         return true
       }
     }
-    if (
-      selectedCard.activation === 'instant-target' &&
-      effectiveTargetIndex === null
-    ) {
+    if (isTargeted && effectiveTargetIndex === null) {
       return true
     }
     if (diceCardId === 'contrat') {
@@ -155,7 +154,7 @@ export function PlayerHand({
   const handlePlay = () => {
     if (!selectedCard || isPlayDisabled()) return
 
-    if (selectedCard.activation === 'instant-target') {
+    if (isTargeted) {
       onPlayCard?.(selectedCard.id, {
         targetIndex: effectiveTargetIndex,
         refuseGage,
@@ -178,10 +177,7 @@ export function PlayerHand({
   return (
     <div className="player-hand" data-testid="player-hand">
       {activeModifiersList.length > 0 && (
-        <div
-          className="player-hand__modifiers"
-          data-testid="active-turn-modifiers"
-        >
+        <div className="player-hand__modifiers" data-testid="active-turn-modifiers">
           <span className="player-hand__modifiers-title">Effets actifs ce tour :</span>
           <div className="player-hand__modifiers-list">
             {activeModifiersList.map((mod) => (
@@ -212,6 +208,7 @@ export function PlayerHand({
             return (
               <button
                 type="button"
+                // biome-ignore lint/suspicious/noArrayIndexKey: hand can contain duplicate card IDs
                 key={`${cardId}-${index}`}
                 data-testid={`hand-card-${cardId}-${index}`}
                 className={`card-tile card-tile--${card.rarity} ${
@@ -220,11 +217,7 @@ export function PlayerHand({
                 onClick={() => handleCardClick(index)}
               >
                 <div className="card-tile__thumbnail">
-                  <CardThumbnail
-                    image={card.image}
-                    alt={card.name}
-                    emoji={card.emoji}
-                  />
+                  <CardThumbnail image={card.image} alt={card.name} emoji={card.emoji} />
                 </div>
                 <div className="card-tile__body">
                   <div className="card-tile__name">{card.name}</div>
@@ -237,14 +230,9 @@ export function PlayerHand({
       </div>
 
       {selectedCard && (
-        <div
-          className="card-action-panel"
-          data-testid="card-action-panel"
-        >
+        <div className="card-action-panel" data-testid="card-action-panel">
           <div className="card-action-panel__header">
-            <span className="card-action-panel__title">
-              {selectedCard.name}
-            </span>
+            <span className="card-action-panel__title">{selectedCard.name}</span>
             <button
               type="button"
               className="card-action-panel__close"
@@ -260,10 +248,21 @@ export function PlayerHand({
             {getCardDescriptions(selectedCard, config).fullDescription}
           </p>
 
+          {selectedCard.id === 'echo' && effectCard && (
+            <p className="card-action-panel__note" data-testid="echo-target-card">
+              Copie : {effectCard.name}
+            </p>
+          )}
+
           {diceCardId === 'aimant' ? (
             <div className="card-action-panel__controls">
               <label htmlFor="aimant-face">Valeur regroupée par main</label>
-              <select id="aimant-face" value={aimantFace} onChange={(event) => setAimantFace(Number(event.target.value))}>
+              <select
+                id="aimant-face"
+                className="card-action-panel__select"
+                value={aimantFace}
+                onChange={(event) => setAimantFace(Number(event.target.value))}
+              >
                 <option value={1}>Les 1</option>
                 <option value={5}>Les 5</option>
               </select>
@@ -273,33 +272,47 @@ export function PlayerHand({
           {needsDie ? (
             <div className="card-action-panel__controls">
               <label htmlFor="dice-card-die">Dé du dernier lancer</label>
-              <select id="dice-card-die" value={effectiveDieIndex ?? ''} onChange={(event) => setDieIndex(Number(event.target.value))}>
-                {eligibleDice.map((index) => <option key={index} value={index}>Dé {index + 1} : {diceTurn.dice[index].face}</option>)}
+              <select
+                id="dice-card-die"
+                className="card-action-panel__select"
+                value={effectiveDieIndex ?? ''}
+                onChange={(event) => setDieIndex(Number(event.target.value))}
+              >
+                {eligibleDice.map((index) => (
+                  <option key={index} value={index}>
+                    Dé {index + 1} : {diceTurn.dice[index].face}
+                  </option>
+                ))}
               </select>
-              {diceCardId === 'cameleon' ? <>
-                <label htmlFor="dice-card-face">Nouvelle face</label>
-                <select id="dice-card-face" value={newFace} onChange={(event) => setNewFace(Number(event.target.value))}>
-                  {[1, 2, 3, 4, 5, 6].map((face) => <option key={face} value={face}>{face}</option>)}
-                </select>
-              </> : null}
+              {diceCardId === 'cameleon' ? (
+                <>
+                  <label htmlFor="dice-card-face">Nouvelle face</label>
+                  <select
+                    id="dice-card-face"
+                    className="card-action-panel__select"
+                    value={newFace}
+                    onChange={(event) => setNewFace(Number(event.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5, 6].map((face) => (
+                      <option key={face} value={face}>
+                        {face}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : null}
             </div>
           ) : null}
 
           {selectedCard.activation === 'passive-prompt' && (
-            <div
-              className="card-action-panel__note"
-              data-testid="passive-prompt-note"
-            >
+            <div className="card-action-panel__note" data-testid="passive-prompt-note">
               S'active automatiquement en réaction
             </div>
           )}
 
-          {selectedCard.activation === 'instant-target' && (
+          {isTargeted && (
             <div className="card-action-panel__controls">
-              <label
-                htmlFor="target-player-select"
-                className="card-action-panel__label"
-              >
+              <label htmlFor="target-player-select" className="card-action-panel__label">
                 Choisir une cible :
               </label>
               <select
@@ -316,7 +329,7 @@ export function PlayerHand({
                 ))}
               </select>
 
-              {selectedCard.id === 'main-faible' && (
+              {diceCardId === 'main-faible' && (
                 <label className="card-action-panel__checkbox-label">
                   <input
                     type="checkbox"
@@ -342,10 +355,7 @@ export function PlayerHand({
 
           {diceCardId === 'contrat' && (
             <div className="card-action-panel__controls">
-              <label
-                htmlFor="contrat-target-score"
-                className="card-action-panel__label"
-              >
+              <label htmlFor="contrat-target-score" className="card-action-panel__label">
                 Objectif de points (min 300, pas de 100) :
               </label>
               <input
@@ -371,7 +381,7 @@ export function PlayerHand({
           )}
 
           {selectedCard.activation !== 'passive-prompt' &&
-            selectedCard.activation !== 'instant-target' &&
+            !isTargeted &&
             diceCardId !== 'contrat' && (
               <div className="card-action-panel__controls">
                 <button

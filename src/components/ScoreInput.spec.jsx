@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ScoreInput } from './ScoreInput.jsx'
@@ -144,6 +143,7 @@ describe('ScoreInput', () => {
     fireEvent.change(input, { target: { value: '1200' } })
     const select = screen.getByTestId('bomb-target-select')
     expect(select).toBeTruthy()
+    expect(select.className).toContain('turn__select')
 
     // Default target is Bob (index 1). Change to Charly (index 2).
     fireEvent.change(select, { target: { value: '2' } })
@@ -169,5 +169,38 @@ describe('ScoreInput', () => {
     expect(screen.getByText('Valider').disabled).toBe(true)
     expect(screen.getByText('Échec').disabled).toBe(true)
     expect(screen.getByLabelText('Score du tour').disabled).toBe(true)
+  })
+
+  it('allows opening below 500 when activeTurnModifiers boost score above openingScore', () => {
+    const onValidate = vi.fn()
+
+    const { rerender } = render(
+      <ScoreInput
+        currentPlayer={{ name: 'Bob', hasOpened: false }}
+        onValidate={onValidate}
+        onBust={vi.fn()}
+        openingScore={600}
+        activeTurnModifiers={{}}
+      />
+    )
+
+    expect(screen.getByText('ouverture 600')).toBeTruthy()
+
+    const input = screen.getByLabelText('Score du tour')
+    fireEvent.change(input, { target: { value: '300' } })
+    expect(screen.getByText('Valider').disabled).toBe(true)
+
+    rerender(
+      <ScoreInput
+        currentPlayer={{ name: 'Bob', hasOpened: false }}
+        onValidate={onValidate}
+        onBust={vi.fn()}
+        openingScore={600}
+        activeTurnModifiers={{ doubleur: true }}
+      />
+    )
+    expect(screen.getByText('Valider').disabled).toBe(false)
+    fireEvent.click(screen.getByText('Valider'))
+    expect(onValidate).toHaveBeenCalledWith(300)
   })
 })

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
+import soundPlayer from './sound/soundPlayer.js'
 
 const mockRecordTurn = vi.fn()
 const mockRecordBust = vi.fn()
@@ -104,26 +104,7 @@ describe('App collision review', () => {
   })
 
   it('plays downgrade sound on 3-bust downgrade and handles bust/undo/reset', () => {
-    const startMock = vi.fn()
-    window.AudioContext = class {
-      currentTime = 0
-      destination = {}
-      createGain() {
-        return {
-          gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-          connect: vi.fn(),
-        }
-      }
-      createOscillator() {
-        return {
-          type: 'sine',
-          frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-          connect: vi.fn(),
-          start: startMock,
-          stop: vi.fn(),
-        }
-      }
-    }
+    const playSpy = vi.spyOn(soundPlayer, 'play').mockReturnValue(true)
 
     mockRecordBust.mockReturnValue([
       { type: 'bust', player: 'Alice' },
@@ -134,7 +115,7 @@ describe('App collision review', () => {
 
     fireEvent.click(screen.getByText('Échec'))
     expect(mockRecordBust).toHaveBeenCalled()
-    expect(startMock).toHaveBeenCalledTimes(8)
+    expect(playSpy).toHaveBeenCalledWith('downgrade', undefined)
 
     fireEvent.click(screen.getByLabelText('Menu de la partie'))
     fireEvent.click(screen.getByText('Annuler le dernier tour'))
@@ -145,7 +126,7 @@ describe('App collision review', () => {
     fireEvent.click(screen.getByText('Confirmer'))
     expect(mockResetGame).toHaveBeenCalled()
 
-    delete window.AudioContext
+    playSpy.mockRestore()
   })
 })
 
@@ -202,10 +183,11 @@ describe('App Cent Mille integration', () => {
     fireEvent.click(screen.getByTestId('toggle-red-zone')) // toggle off
     fireEvent.click(screen.getByText('Commencer la partie'))
 
-    expect(mockStartGame).toHaveBeenCalledWith(
-      ['Joueur 1', 'Joueur 2'],
-      { mode: 'cent-mille', redZoneEnabled: false, shopEnabled: true }
-    )
+    expect(mockStartGame).toHaveBeenCalledWith(['Joueur 1', 'Joueur 2'], {
+      mode: 'cent-mille',
+      redZoneEnabled: false,
+      shopEnabled: true,
+    })
   })
 
   it('plays a card, shows reveal modal with cardFlip, and dismisses it', () => {
@@ -446,5 +428,105 @@ describe('App Cent Mille integration', () => {
     // Filtered count for dix-mille-bonus
     expect(screen.getByText(/🃏 Cartes \(1\/18\)/)).toBeTruthy()
     expect(screen.getByText(/🔮 Nombres magiques \(0\/3\)/)).toBeTruthy()
+  })
+
+  it('locks ScoreInput and PlayerHand when winner is present and plays victory sound on transition', () => {
+    const playSpy = vi.spyOn(soundPlayer, 'play').mockReturnValue(true)
+
+    // Mounting directly on an already-won game does NOT replay victory sound
+    activeSnapshot = {
+      mode: 'cent-mille',
+      players: [
+        { name: 'Alice', score: 100000, hasOpened: true, hand: ['doubleur'] },
+        { name: 'Bob', score: 80000, hasOpened: true, hand: [] },
+      ],
+      currentPlayerIndex: 0,
+      winnerIndex: 0,
+      events: [],
+    }
+
+    const { unmount } = render(<App />)
+    expect(playSpy).not.toHaveBeenCalledWith('victory', undefined)
+    expect(screen.getByText('La partie est terminée')).toBeTruthy()
+    expect(screen.getByLabelText('Score du tour').disabled).toBe(true)
+    expect(screen.getByText('Valider').disabled).toBe(true)
+    expect(screen.getByText('Échec').disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('hand-card-doubleur-0'))
+    expect(screen.getByTestId('play-card-button').disabled).toBe(true)
+    unmount()
+
+    // Transitioning from null winner to winner plays victory sound
+    activeSnapshot = {
+      ...activeSnapshot,
+      winnerIndex: null,
+    }
+    const view = render(<App />)
+    expect(playSpy).not.toHaveBeenCalledWith('victory', undefined)
+    activeSnapshot = {
+      ...activeSnapshot,
+      winnerIndex: 0,
+    }
+    view.rerender(<App />)
+    expect(playSpy).toHaveBeenCalledWith('victory', undefined)
+
+    playSpy.mockRestore()
+  })
+
+  it('plays sounds sequentially for queued reveal events and for non-revealable events', () => {
+    const playSpy = vi.spyOn(soundPlayer, 'play').mockReturnValue(true)
+    activeSnapshot = {
+      mode: 'cent-mille',
+      players: [
+        { name: 'Alice', score: 2000, hasOpened: true, hand: ['doubleur'] },
+        { name: 'Bob', score: 1000, hasOpened: true, hand: [] },
+      ],
+      currentPlayerIndex: 0,
+      winnerIndex: null,
+      events: [],
+      discoveredIds: [],
+    }
+
+    mockPlayCard.mockReturnValue([
+      {
+        type: 'card-played',
+        player: 'Alice',
+        cardId: 'doubleur',
+        soundId: 'rarity-rare',
+      },
+      {
+        type: 'achievement',
+        player: 'Alice',
+        achievementId: 'premier-sang',
+        name: 'Premier sang',
+        soundId: 'achievement',
+      },
+    ])
+
+    render(<App />)
+
+    fireEvent.click(screen.getByTestId('hand-card-doubleur-0'))
+    fireEvent.click(screen.getByTestId('play-card-button'))
+
+    expect(playSpy).toHaveBeenCalledWith('rarity-rare', { withCardFlip: true })
+    expect(playSpy).not.toHaveBeenCalledWith('achievement', expect.anything())
+
+    // Non-revealable event while reveal queue is empty plays its sound
+    mockRecordTurn.mockReturnValue([
+      { type: 'tier-crossed', player: 'Alice', tier: 20000, soundId: 'tier-crossed' },
+    ])
+    fireEvent.change(screen.getByLabelText('Score du tour'), { target: { value: '500' } })
+    fireEvent.click(screen.getByText('Valider'))
+    expect(playSpy).toHaveBeenCalledWith('tier-crossed', { withCardFlip: false })
+
+    // Dismissing first reveal plays second reveal sound
+    fireEvent.click(screen.getByTestId('reveal-dismiss'))
+    expect(playSpy).toHaveBeenCalledWith('achievement', { withCardFlip: false })
+
+    // Dismissing last reveal does not play extra sound
+    const countBeforeLastDismiss = playSpy.mock.calls.length
+    fireEvent.click(screen.getByTestId('reveal-dismiss'))
+    expect(playSpy.mock.calls.length).toBe(countBeforeLastDismiss)
+
+    playSpy.mockRestore()
   })
 })

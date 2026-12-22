@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlayerColumn } from './PlayerColumn.jsx'
@@ -55,10 +54,9 @@ describe('PlayerColumn', () => {
     parent.scrollTo = scrollToMock
     document.body.appendChild(parent)
 
-    render(
-      <PlayerColumn name="Bob" rows={[{ label: '—' }]} shouldAutoScroll={true} />,
-      { container: parent }
-    )
+    render(<PlayerColumn name="Bob" rows={[{ label: '—' }]} shouldAutoScroll={true} />, {
+      container: parent,
+    })
 
     expect(scrollToMock).toHaveBeenCalled()
     document.body.removeChild(parent)

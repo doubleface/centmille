@@ -32,6 +32,11 @@ export class Game {
       throw new Error('Player names must be non-empty strings')
     }
 
+    const normalizedNames = playerNames.map((name) => name.trim().toLowerCase())
+    if (new Set(normalizedNames).size !== normalizedNames.length) {
+      throw new Error('Player names must be unique')
+    }
+
     this.modeConfig = resolveGameMode(options)
     this.mode = this.modeConfig.id
     this.targetScore = this.modeConfig.targetScore
@@ -351,19 +356,25 @@ export class Game {
       throw new Error(`Unknown card: ${cardId}`)
     }
 
+    if (cardId === 'echo' && this.lastPlayedCardId === null) {
+      throw new Error('No previous card to echo')
+    }
+
+    const effectCardId = cardId === 'echo' ? this.lastPlayedCardId : cardId
+    const effectCard = findCard(effectCardId)
+
     if (
       this.modeConfig.redZoneEnabled &&
       player.score >= this.modeConfig.redZoneThreshold &&
-      card.isOffensive
+      (card.isOffensive || effectCard?.isOffensive)
     ) {
       throw new Error('Cannot play offensive card in Red Zone')
     }
 
-    if (cardId === 'aspirateur' && !this.lastTurnWasBust) {
+    if (effectCardId === 'aspirateur' && !this.lastTurnWasBust) {
       throw new Error('Previous turn was not a bust')
     }
 
-    const effectCardId = cardId === 'echo' ? this.lastPlayedCardId : cardId
     if (effectCardId === 'aimant' && ![1, 5].includes(payload.face))
       throw new Error('Aimant exige le choix de la face 1 ou 5.')
     if (effectCardId === 'contrat') {
@@ -374,10 +385,6 @@ export class Game {
       ) {
         throw new Error('Contrat requires targetScore >= 300 and multiple of 100')
       }
-    }
-
-    if (cardId === 'echo' && this.lastPlayedCardId === null) {
-      throw new Error('No previous card to echo')
     }
 
     const instantTargetCards = [
@@ -391,7 +398,7 @@ export class Game {
       'aveugle',
       'annonceur',
     ]
-    if (instantTargetCards.includes(cardId)) {
+    if (instantTargetCards.includes(effectCardId)) {
       if (
         !Number.isInteger(payload.targetIndex) ||
         payload.targetIndex < 0 ||
@@ -1710,6 +1717,7 @@ export class Game {
             if (interaction.attackerIndex !== null && interaction.attackerIndex !== undefined) {
               const attacker = this.players[interaction.attackerIndex]
               const attackerFrom = attacker.score
+              const attackerCheckpointsBefore = [...attacker.checkpointHistory]
               attacker.dropMultipleCheckpoints(1)
               const attackerTo = attacker.score
               if (attackerFrom !== attackerTo) {
@@ -1730,9 +1738,43 @@ export class Game {
                     attackerIndex: null,
                     from: attackerFrom,
                     to: attackerTo,
-                    checkpointHistoryBefore: [attackerTo],
+                    checkpointHistoryBefore: attackerCheckpointsBefore,
                     availableCards: attackerDefensive,
                   })
+                }
+
+                const isTempete = this.activeTableEvent?.id === 'tempete'
+                const isTreve = this.activeTableEvent?.id === 'treve'
+                const cascadeDropCount = isTempete ? 2 : 1
+                const checkpointsBeforeCascade = this.players.map((p) => [...p.checkpointHistory])
+                const cascades = applyCollisionChain(this.players, interaction.attackerIndex, {
+                  truce: isTreve,
+                  directDropCount: cascadeDropCount,
+                  cascadeDropCount,
+                })
+                for (const cascade of cascades) {
+                  actionEvents.push({
+                    type: 'downgrade',
+                    player: cascade.player,
+                    from: cascade.from,
+                    to: cascade.to,
+                  })
+                  this.handleConsolation(cascade.victimIndex, actionEvents, 'collision')
+                  const victim = this.players[cascade.victimIndex]
+                  const victimDefensive = victim.hand.filter((id) =>
+                    ['bouclier', 'parachute', 'miroir'].includes(id)
+                  )
+                  if (victimDefensive.length > 0) {
+                    this.pendingInteractions.push({
+                      type: 'defensive-reaction',
+                      victimIndex: cascade.victimIndex,
+                      attackerIndex: cascade.attackerIndex,
+                      from: cascade.from,
+                      to: cascade.to,
+                      checkpointHistoryBefore: checkpointsBeforeCascade[cascade.victimIndex],
+                      availableCards: victimDefensive,
+                    })
+                  }
                 }
               }
             }

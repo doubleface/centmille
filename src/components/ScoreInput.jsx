@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { TurnRules } from '../game/TurnRules.js'
+
+const turnRules = new TurnRules()
 
 export const ScoreInput = ({
   currentPlayer,
@@ -12,6 +15,8 @@ export const ScoreInput = ({
   bombHolder = false,
   players = [],
   currentPlayerIndex = 0,
+  openingScore = 500,
+  activeTurnModifiers = {},
 }) => {
   const [rawTurnScore, setRawTurnScore] = useState('')
   const [selectedBombTarget, setSelectedBombTarget] = useState(null)
@@ -24,7 +29,10 @@ export const ScoreInput = ({
     : isPositiveStep && turnScore % 100 === 0
 
   const needsOpening = Boolean(currentPlayer && !currentPlayer.hasOpened)
-  const isOpeningBlocked = needsOpening && turnScore < 500
+  const effectiveOpeningScore = isScoreInteger
+    ? turnRules.computeScore(turnScore, activeTurnModifiers)
+    : 0
+  const isOpeningBlocked = needsOpening && effectiveOpeningScore < openingScore
   const canValidate = isStepValid && !isOpeningBlocked && !isLocked
 
   const targetCandidates = players
@@ -65,7 +73,7 @@ export const ScoreInput = ({
     <section className="turn">
       <p className="turn__player">
         Tour de <strong>{currentPlayer?.name ?? '—'}</strong>
-        {needsOpening ? <span className="label-tag">ouverture 500</span> : null}
+        {needsOpening ? <span className="label-tag">ouverture {openingScore}</span> : null}
       </p>
 
       <div className="turn__score">
@@ -99,6 +107,7 @@ export const ScoreInput = ({
           <select
             id="bomb-target-select"
             data-testid="bomb-target-select"
+            className="turn__select"
             value={effectiveBombTargetIndex ?? ''}
             onChange={(event) => setSelectedBombTarget(Number(event.target.value))}
           >
@@ -123,12 +132,7 @@ export const ScoreInput = ({
         >
           Valider
         </button>
-        <button
-          type="button"
-          className="btn btn--danger"
-          onClick={handleBust}
-          disabled={isLocked}
-        >
+        <button type="button" className="btn btn--danger" onClick={handleBust} disabled={isLocked}>
           Échec
         </button>
       </div>

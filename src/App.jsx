@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameScreen } from './components/GameScreen.jsx'
 import { GrimoireModal } from './components/GrimoireModal.jsx'
 import { RevealModal } from './components/RevealModal.jsx'
@@ -175,35 +175,14 @@ export const buildCollisionReviewQueue = (actionEvents) => {
     .map((event) => ({ player: event.player, from: event.from, to: event.to }))
 }
 
-export const playDowngradeSound = () => {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext
-  if (!AudioCtx) return
-
-  const ctx = new AudioCtx()
-  const notes = [
-    { freqs: [146.83, 293.66], start: 0, duration: 0.16, endRatio: 1 },
-    { freqs: [138.59, 277.18], start: 0.19, duration: 0.16, endRatio: 1 },
-    { freqs: [65.41, 130.81, 196.0, 261.63], start: 0.38, duration: 0.9, endRatio: 0.92 },
-  ]
-
-  for (const { freqs, start, duration, endRatio } of notes) {
-    const t0 = ctx.currentTime + start
-    const gain = ctx.createGain()
-    gain.gain.setValueAtTime(0.22, t0)
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration)
-    gain.connect(ctx.destination)
-
-    for (const freq of freqs) {
-      const osc = ctx.createOscillator()
-      osc.type = 'sawtooth'
-      osc.frequency.setValueAtTime(freq, t0)
-      osc.frequency.exponentialRampToValueAtTime(freq * endRatio, t0 + duration)
-      osc.connect(gain)
-      osc.start(t0)
-      osc.stop(t0 + duration)
-    }
-  }
+const playEventSound = (event) => {
+  if (!event?.soundId) return
+  playSound(event.soundId, {
+    withCardFlip: event.type === 'card-drawn' || event.type === 'card-played',
+  })
 }
+
+export const playDowngradeSound = () => playSound('downgrade')
 
 export const App = () => {
   const [errorMessage, setErrorMessage] = useState(null)
@@ -243,11 +222,18 @@ export const App = () => {
 
   const rowsByPlayer = useMemo(() => buildRowsByPlayer(snapshot), [snapshot])
   const currentPlayer = snapshot ? snapshot.players[snapshot.currentPlayerIndex] : null
-  const winner = snapshot?.winnerIndex === null ? null : snapshot?.players[snapshot.winnerIndex]?.name
+  const winner =
+    snapshot?.winnerIndex === null ? null : snapshot?.players[snapshot.winnerIndex]?.name
+  const previousWinnerRef = useRef(winner)
+  useEffect(() => {
+    if (!previousWinnerRef.current && winner) {
+      playSound('victory')
+    }
+    previousWinnerRef.current = winner
+  }, [winner])
+
   const mode = snapshot?.mode ?? 'quick-10k'
-  const modeConfig = resolveGameMode(
-    typeof snapshot?.mode === 'object' ? snapshot.mode : { mode }
-  )
+  const modeConfig = resolveGameMode(typeof snapshot?.mode === 'object' ? snapshot.mode : { mode })
   const defaultRedZoneThreshold = modeConfig.redZoneThreshold ?? 90000
 
   const processActionEvents = (actionEvents, { queueCollisions = true } = {}) => {
@@ -264,14 +250,15 @@ export const App = () => {
 
     const revealEvents = buildRevealQueue(actionEvents)
     if (revealEvents.length > 0) {
-      const firstEvent = revealEvents[0]
-      if (firstEvent.soundId) {
-        playSound(firstEvent.soundId, {
-          withCardFlip:
-            firstEvent.type === 'card-drawn' || firstEvent.type === 'card-played',
-        })
+      if (revealQueue.length === 0) {
+        playEventSound(revealEvents[0])
       }
       setRevealQueue((queue) => [...queue, ...revealEvents])
+    } else {
+      const firstSoundEvent = actionEvents.find((event) => event?.soundId)
+      if (firstSoundEvent) {
+        playEventSound(firstSoundEvent)
+      }
     }
   }
 
@@ -298,8 +285,7 @@ export const App = () => {
   const handleRecordBust = (bustOptions) => {
     try {
       if (collisionReviewQueue.length > 0) return
-      const actionEvents =
-        bustOptions !== undefined ? recordBust(bustOptions) : recordBust()
+      const actionEvents = bustOptions !== undefined ? recordBust(bustOptions) : recordBust()
       processActionEvents(actionEvents, { queueCollisions: false })
       setErrorMessage(null)
     } catch (error) {
@@ -331,7 +317,13 @@ export const App = () => {
 
   const handleDiceAction = (action) => {
     try {
-      if (collisionReviewQueue.length > 0 || revealQueue.length > 0 || snapshot?.pendingInteraction || winner) return
+      if (
+        collisionReviewQueue.length > 0 ||
+        revealQueue.length > 0 ||
+        snapshot?.pendingInteraction ||
+        winner
+      )
+        return
       const actionEvents = action()
       processActionEvents(actionEvents)
       setErrorMessage(null)
@@ -391,6 +383,14 @@ export const App = () => {
     playDowngradeSound()
   }
 
+  const handleDismissReveal = () => {
+    const nextEvent = revealQueue[1] ?? null
+    if (nextEvent) {
+      playEventSound(nextEvent)
+    }
+    setRevealQueue((q) => q.slice(1))
+  }
+
   return (
     <main>
       {!hasGame ? (
@@ -400,6 +400,7 @@ export const App = () => {
           players={players}
           rowsByPlayer={rowsByPlayer}
           currentPlayer={currentPlayer}
+          winner={winner}
           onRecordTurn={handleRecordTurn}
           onRecordBust={handleRecordBust}
           onUndo={handleUndo}
@@ -431,7 +432,9 @@ export const App = () => {
           onSetDiceMode={setDiceMode ? (value) => handleDiceAction(() => setDiceMode(value)) : null}
           onRollDice={(options) => handleDiceAction(() => rollDice(options))}
           onFinishDiceTurn={() => handleDiceAction(finishDiceTurn)}
-          diceLocked={Boolean(winner || revealQueue.length > 0 || snapshot?.pendingInteraction || isGrimoireOpen)}
+          diceLocked={Boolean(
+            winner || revealQueue.length > 0 || snapshot?.pendingInteraction || isGrimoireOpen
+          )}
         />
       )}
       <RevealModal
@@ -440,7 +443,7 @@ export const App = () => {
           revealQueue.length === 0 ? (snapshot?.pendingInteraction ?? null) : null
         }
         players={snapshot?.players ?? []}
-        onDismissReveal={() => setRevealQueue((q) => q.slice(1))}
+        onDismissReveal={handleDismissReveal}
         onResolveInteraction={handleResolveInteraction}
         mode={mode}
         modeConfig={modeConfig}

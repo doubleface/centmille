@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useRef, useState } from 'react'
 
 const MIN_PLAYERS = 2
 
@@ -8,38 +8,57 @@ export const isStandaloneApp = () =>
   Boolean(window.matchMedia?.('(display-mode: standalone)').matches)
 
 export const SetupScreen = ({ onStart, preloadStatus = null }) => {
-  const [playerNames, setPlayerNames] = useState(['Joueur 1', 'Joueur 2'])
+  const nextPlayerIdRef = useRef(3)
+  const [players, setPlayers] = useState([
+    { id: 1, name: 'Joueur 1' },
+    { id: 2, name: 'Joueur 2' },
+  ])
   const [mode, setMode] = useState('quick-10k')
   const [redZoneEnabled, setRedZoneEnabled] = useState(true)
   const [shopEnabled, setShopEnabled] = useState(true)
 
   const handlePlayerChange = (index, value) => {
-    setPlayerNames((previous) => previous.map((name, itemIndex) => (itemIndex === index ? value : name)))
+    setPlayers((previous) =>
+      previous.map((player, itemIndex) =>
+        itemIndex === index ? { ...player, name: value } : player
+      )
+    )
   }
 
   const handleAddPlayer = () => {
-    setPlayerNames((previous) => [...previous, `Joueur ${previous.length + 1}`])
+    const id = nextPlayerIdRef.current
+    nextPlayerIdRef.current += 1
+    setPlayers((previous) => {
+      const existing = new Set(previous.map((player) => player.name.trim().toLowerCase()))
+      let nextNumber = previous.length + 1
+      while (existing.has(`joueur ${nextNumber}`)) {
+        nextNumber += 1
+      }
+      return [...previous, { id, name: `Joueur ${nextNumber}` }]
+    })
   }
 
   const handleRemovePlayer = (index) => {
-    setPlayerNames((previous) => previous.filter((_, itemIndex) => itemIndex !== index))
+    setPlayers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))
   }
+
+  const trimmedPlayers = players.map((player) => player.name.trim()).filter(Boolean)
+  const normalizedPlayers = trimmedPlayers.map((name) => name.toLowerCase())
+  const hasDuplicateNames = new Set(normalizedPlayers).size !== normalizedPlayers.length
+  const canStart = trimmedPlayers.length >= MIN_PLAYERS && !hasDuplicateNames
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    const players = playerNames.map((name) => name.trim()).filter(Boolean)
-    if (players.length >= MIN_PLAYERS) {
+    if (canStart) {
       if (mode === 'cent-mille') {
-        onStart(players, { mode: 'cent-mille', redZoneEnabled, shopEnabled })
+        onStart(trimmedPlayers, { mode: 'cent-mille', redZoneEnabled, shopEnabled })
       } else if (mode === 'dix-mille-bonus') {
-        onStart(players, { mode: 'dix-mille-bonus' })
+        onStart(trimmedPlayers, { mode: 'dix-mille-bonus' })
       } else {
-        onStart(players)
+        onStart(trimmedPlayers)
       }
     }
   }
-
-  const canStart = playerNames.map((name) => name.trim()).filter(Boolean).length >= MIN_PLAYERS
 
   return (
     <section className="sheet-screen">
@@ -62,9 +81,7 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
             onClick={() => setMode('dix-mille-bonus')}
           >
             <span className="mode-card__title">🎁 Dix Mille Bonus (10 000)</span>
-            <span className="mode-card__desc">
-              Avant-goût : cartes, nombres magiques et succès
-            </span>
+            <span className="mode-card__desc">Avant-goût : cartes, nombres magiques et succès</span>
           </button>
           <button
             type="button"
@@ -102,8 +119,8 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
           </div>
         )}
 
-        {playerNames.map((name, index) => (
-          <div key={`player-${index}`} className="field">
+        {players.map((player, index) => (
+          <div key={player.id} className="field">
             <label className="field__label" htmlFor={`player-input-${index}`}>
               Joueur {index + 1}
             </label>
@@ -111,11 +128,11 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
               className="field__input"
               id={`player-input-${index}`}
               name={`player-${index}`}
-              value={name}
+              value={player.name}
               onFocus={(event) => event.target.select()}
               onChange={(event) => handlePlayerChange(index, event.target.value)}
             />
-            {playerNames.length > MIN_PLAYERS ? (
+            {players.length > MIN_PLAYERS ? (
               <button
                 type="button"
                 className="field__remove"
@@ -127,6 +144,11 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
             ) : null}
           </div>
         ))}
+        {hasDuplicateNames ? (
+          <p className="turn__error" role="alert" data-testid="duplicate-players-error">
+            Les noms des joueurs doivent être différents.
+          </p>
+        ) : null}
         <div className="btn-row">
           <button type="button" className="btn btn--ghost" onClick={handleAddPlayer}>
             + Ajouter un joueur

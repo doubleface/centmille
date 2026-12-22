@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { findAchievement } from '../game/achievements.js'
 import { findCard, getCardDescriptions } from '../game/cardsCatalog.js'
 import { resolveGameMode } from '../game/GameMode.js'
@@ -17,12 +17,7 @@ function CardThumbnail({ image, alt, emoji }) {
   }
 
   return (
-    <img
-      src={image}
-      alt={alt}
-      className="reveal-card__img"
-      onError={() => setHasError(true)}
-    />
+    <img src={image} alt={alt} className="reveal-card__img" onError={() => setHasError(true)} />
   )
 }
 
@@ -39,8 +34,7 @@ function resolveRevealContent(event, modeConfig = null) {
         subtitle: card?.name ?? event.cardId,
         emoji: card?.emoji ?? '🃏',
         image: card?.image ?? null,
-        description:
-          descs.fullDescription || descs.shortDescription || 'Nouvelle carte piochée !',
+        description: descs.fullDescription || descs.shortDescription || 'Nouvelle carte piochée !',
       }
     }
     case 'card-played': {
@@ -51,8 +45,7 @@ function resolveRevealContent(event, modeConfig = null) {
         subtitle: card?.name ?? event.cardId,
         emoji: card?.emoji ?? '🃏',
         image: card?.image ?? null,
-        description:
-          descs.fullDescription || descs.shortDescription || 'Carte jouée !',
+        description: descs.fullDescription || descs.shortDescription || 'Carte jouée !',
       }
     }
     case 'boomerang': {
@@ -66,7 +59,7 @@ function resolveRevealContent(event, modeConfig = null) {
         image: card?.image ?? './cards/boomerang.jpg',
         description: targetCard
           ? `L'effet de « ${targetCard.name} » est renvoyé directement sur son lanceur ${event.attacker} !`
-          : (descs.fullDescription || 'Effet renvoyé !'),
+          : descs.fullDescription || 'Effet renvoyé !',
       }
     }
     case 'magic-number': {
@@ -76,9 +69,7 @@ function resolveRevealContent(event, modeConfig = null) {
         subtitle: magic?.name ?? 'Nombre magique',
         emoji: magic?.emoji ?? '🔮',
         image: null,
-        description: `${event.player} a atteint un nombre magique : ${
-          magic?.description ?? ''
-        }`,
+        description: `${event.player} a atteint un nombre magique : ${magic?.description ?? ''}`,
       }
     }
     case 'table-event': {
@@ -99,9 +90,7 @@ function resolveRevealContent(event, modeConfig = null) {
         subtitle: ach?.name ?? 'Succès',
         emoji: ach?.emoji ?? '🏆',
         image: null,
-        description: `${event.player} débloque le succès : ${
-          ach?.description ?? ''
-        }`,
+        description: `${event.player} débloque le succès : ${ach?.description ?? ''}`,
       }
     }
     case 'consolation': {
@@ -204,10 +193,7 @@ export function RevealModal({
       <div className="modal-overlay" data-testid="reveal-modal">
         <div className="reveal-card">
           {revealEvent.firstDiscovery && (
-            <div
-              className="reveal-modal__badge"
-              data-testid="reveal-discovery-badge"
-            >
+            <div className="reveal-modal__badge" data-testid="reveal-discovery-badge">
               ✨ NOUVELLE DÉCOUVERTE !
             </div>
           )}
@@ -218,11 +204,7 @@ export function RevealModal({
 
           <div className="reveal-card__media">
             {content.image ? (
-              <CardThumbnail
-                image={content.image}
-                alt={content.subtitle}
-                emoji={content.emoji}
-              />
+              <CardThumbnail image={content.image} alt={content.subtitle} emoji={content.emoji} />
             ) : (
               <span className="reveal-card__emoji" data-testid="reveal-emoji">
                 {content.emoji}
@@ -230,10 +212,7 @@ export function RevealModal({
             )}
           </div>
 
-          <p
-            className="reveal-card__description"
-            data-testid="reveal-description"
-          >
+          <p className="reveal-card__description" data-testid="reveal-description">
             {content.description}
           </p>
 
@@ -253,10 +232,8 @@ export function RevealModal({
   // Priority 2: pendingInteraction
   switch (pendingInteraction.type) {
     case 'architect': {
-      const architectName =
-        players[pendingInteraction.architectPlayerIndex]?.name ?? 'Architecte'
-      const recipientName =
-        players[pendingInteraction.recipientPlayerIndex]?.name ?? 'Dernier'
+      const architectName = players[pendingInteraction.architectPlayerIndex]?.name ?? 'Architecte'
+      const recipientName = players[pendingInteraction.recipientPlayerIndex]?.name ?? 'Dernier'
 
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
@@ -264,16 +241,12 @@ export function RevealModal({
             <h2 className="reveal-card__title">🏗️ Privilège de l'Architecte</h2>
 
             <div className="reveal-card__media">
-              <CardThumbnail
-                image="./cards/architecte.jpg"
-                alt="Architecte"
-                emoji="🏗️"
-              />
+              <CardThumbnail image="./cards/architecte.jpg" alt="Architecte" emoji="🏗️" />
             </div>
 
             <p className="reveal-card__description">
-              {architectName} (Architecte) choisit 1 des 3 cartes à offrir à{' '}
-              {recipientName} (Dernier) :
+              {architectName} (Architecte) choisit 1 des 3 cartes à offrir à {recipientName}{' '}
+              (Dernier) :
             </p>
 
             <div className="reveal-card__choices">
@@ -290,17 +263,11 @@ export function RevealModal({
                     onClick={() => onResolveInteraction?.({ cardId })}
                   >
                     <div className="card-tile__thumbnail">
-                      <CardThumbnail
-                        image={card.image}
-                        alt={card.name}
-                        emoji={card.emoji}
-                      />
+                      <CardThumbnail image={card.image} alt={card.name} emoji={card.emoji} />
                     </div>
                     <div className="card-tile__body">
                       <div className="card-tile__name">{card.name}</div>
-                      <div className="card-tile__desc">
-                        {descs.shortDescription}
-                      </div>
+                      <div className="card-tile__desc">{descs.shortDescription}</div>
                     </div>
                   </button>
                 )
@@ -334,17 +301,11 @@ export function RevealModal({
                     onClick={() => onResolveInteraction?.({ cardId })}
                   >
                     <div className="card-tile__thumbnail">
-                      <CardThumbnail
-                        image={card.image}
-                        alt={card.name}
-                        emoji={card.emoji}
-                      />
+                      <CardThumbnail image={card.image} alt={card.name} emoji={card.emoji} />
                     </div>
                     <div className="card-tile__body">
                       <div className="card-tile__name">{card.name}</div>
-                      <div className="card-tile__desc">
-                        {descs.shortDescription}
-                      </div>
+                      <div className="card-tile__desc">{descs.shortDescription}</div>
                     </div>
                   </button>
                 )
@@ -376,22 +337,14 @@ export function RevealModal({
                     key={cardId}
                     className={`card-tile card-tile--${card.rarity}`}
                     data-testid={`discard-${cardId}`}
-                    onClick={() =>
-                      onResolveInteraction?.({ discardedCardId: cardId })
-                    }
+                    onClick={() => onResolveInteraction?.({ discardedCardId: cardId })}
                   >
                     <div className="card-tile__thumbnail">
-                      <CardThumbnail
-                        image={card.image}
-                        alt={card.name}
-                        emoji={card.emoji}
-                      />
+                      <CardThumbnail image={card.image} alt={card.name} emoji={card.emoji} />
                     </div>
                     <div className="card-tile__body">
                       <div className="card-tile__name">{card.name}</div>
-                      <div className="card-tile__desc">
-                        {descs.shortDescription}
-                      </div>
+                      <div className="card-tile__desc">{descs.shortDescription}</div>
                     </div>
                   </button>
                 )
@@ -403,16 +356,14 @@ export function RevealModal({
     }
 
     case 'defensive-reaction': {
-      const victimName =
-        players[pendingInteraction.victimIndex]?.name ?? 'Le joueur'
+      const victimName = players[pendingInteraction.victimIndex]?.name ?? 'Le joueur'
 
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
           <div className="reveal-card">
             <h2 className="reveal-card__title">🛡️ Réaction défensive</h2>
             <p className="reveal-card__description">
-              {victimName} chute de {pendingInteraction.from} à{' '}
-              {pendingInteraction.to} points.
+              {victimName} chute de {pendingInteraction.from} à {pendingInteraction.to} points.
             </p>
 
             <div className="reveal-card__actions">
@@ -452,12 +403,9 @@ export function RevealModal({
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
           <div className="reveal-card">
-            <h2 className="reveal-card__title">
-              🛒 Boutique du palier {pendingInteraction.tier}
-            </h2>
+            <h2 className="reveal-card__title">🛒 Boutique du palier {pendingInteraction.tier}</h2>
             <p className="reveal-card__description">
-              🛒 Boutique du palier {pendingInteraction.tier} pour {buyerName}{' '}
-              (score: {buyerScore})
+              🛒 Boutique du palier {pendingInteraction.tier} pour {buyerName} (score: {buyerScore})
             </p>
 
             <div className="reveal-card__shop-actions">

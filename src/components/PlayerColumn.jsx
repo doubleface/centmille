@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { ScoreRow } from './ScoreRow.jsx'
 
 export const PlayerColumn = ({
@@ -9,7 +9,8 @@ export const PlayerColumn = ({
   isCollisionTarget = false,
   shouldAutoScroll = false,
 }) => {
-  const className = `player-column ${isCurrentPlayer ? 'player-column--current' : ''} ${isCollisionTarget ? 'player-column--collision-target' : ''}`.trim()
+  const className =
+    `player-column ${isCurrentPlayer ? 'player-column--current' : ''} ${isCollisionTarget ? 'player-column--collision-target' : ''}`.trim()
   const articleRef = useRef(null)
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export const PlayerColumn = ({
         {rows.length === 0 ? <ScoreRow label="—" /> : null}
         {rows.map((row, index) => (
           <ScoreRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: score rows are append-only and can repeat values
             key={`${name}-row-${index}`}
             label={row.label}
             variant={row.variant}

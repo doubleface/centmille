@@ -1,4 +1,3 @@
-import React from 'react'
 import { isBonusMode } from '../game/GameMode.js'
 import { CornerMenu } from './CornerMenu.jsx'
 import { DiceTray } from './DiceTray.jsx'
@@ -42,6 +41,7 @@ export const GameScreen = ({
   onFinishDiceTurn = null,
   diceLocked = false,
   canUndoDiceCard = false,
+  winner = null,
 }) => {
   return (
     <section className="sheet-screen">
@@ -49,7 +49,8 @@ export const GameScreen = ({
 
       {isBonusMode(mode) && activeTableEvent ? (
         <div className="table-event-banner" data-testid="table-event-banner">
-          {activeTableEvent.name} — {activeTableEvent.description} ({activeTableEvent.remainingTurns} tour(s) restants)
+          {activeTableEvent.name} — {activeTableEvent.description} (
+          {activeTableEvent.remainingTurns} tour(s) restants)
         </div>
       ) : null}
 
@@ -110,18 +111,42 @@ export const GameScreen = ({
       </div>
 
       {onSetDiceMode ? (
-        <fieldset className="dice-mode" disabled={diceLocked || Boolean(collisionReview) || Boolean(diceTurn && diceTurn.phase !== 'ready')}>
+        <fieldset
+          className="dice-mode"
+          disabled={
+            diceLocked ||
+            Boolean(collisionReview) ||
+            Boolean(diceTurn && diceTurn.phase !== 'ready')
+          }
+        >
           <legend>Dés de la partie</legend>
           <label>
-            <input type="radio" name="dice-mode" value="physical" checked={diceMode === 'physical'} onChange={() => onSetDiceMode('physical')} />
+            <input
+              type="radio"
+              name="dice-mode"
+              value="physical"
+              checked={diceMode === 'physical'}
+              onChange={() => onSetDiceMode('physical')}
+            />
             Physiques
           </label>
           <label>
-            <input type="radio" name="dice-mode" value="virtual" checked={diceMode === 'virtual'} onChange={() => onSetDiceMode('virtual')} />
+            <input
+              type="radio"
+              name="dice-mode"
+              value="virtual"
+              checked={diceMode === 'virtual'}
+              onChange={() => onSetDiceMode('virtual')}
+            />
             Virtuels
           </label>
           {diceCarry ? <p>Passer aux dés physiques abandonne la reprise proposée.</p> : null}
-          {diceTurn && diceTurn.phase !== 'ready' ? <p>Choix des dés bloqué pendant le tour. Annulation possible uniquement pour la dernière carte, avant toute relance.</p> : null}
+          {diceTurn && diceTurn.phase !== 'ready' ? (
+            <p>
+              Choix des dés bloqué pendant le tour. Annulation possible uniquement pour la dernière
+              carte, avant toute relance.
+            </p>
+          ) : null}
         </fieldset>
       ) : null}
 
@@ -139,19 +164,27 @@ export const GameScreen = ({
           errorMessage={errorMessage}
         />
       ) : (
-      <ScoreInput
-        currentPlayer={currentPlayer}
-        onValidate={onRecordTurn}
-        onBust={onRecordBust}
-        errorMessage={errorMessage}
-        isLocked={Boolean(collisionReview)}
-        lockMessage={collisionReview ? 'Validez les rétrogradations avant de continuer' : null}
-        allowNonMultipleOf100={Boolean(activeTurnModifiers?.arrondi)}
-        assuranceActive={Boolean(activeTurnModifiers?.assurance)}
-        bombHolder={bombState?.holderIndex === currentPlayerIndex}
-        players={playerStates}
-        currentPlayerIndex={currentPlayerIndex}
-      />
+        <ScoreInput
+          currentPlayer={currentPlayer}
+          onValidate={onRecordTurn}
+          onBust={onRecordBust}
+          errorMessage={errorMessage}
+          isLocked={Boolean(collisionReview || winner)}
+          lockMessage={
+            collisionReview
+              ? 'Validez les rétrogradations avant de continuer'
+              : winner
+                ? 'La partie est terminée'
+                : null
+          }
+          allowNonMultipleOf100={Boolean(activeTurnModifiers?.arrondi)}
+          assuranceActive={Boolean(activeTurnModifiers?.assurance)}
+          bombHolder={bombState?.holderIndex === currentPlayerIndex}
+          players={playerStates}
+          currentPlayerIndex={currentPlayerIndex}
+          openingScore={openingScore}
+          activeTurnModifiers={activeTurnModifiers}
+        />
       )}
 
       {isBonusMode(mode) ? (
@@ -165,7 +198,7 @@ export const GameScreen = ({
           redZoneEnabled={redZoneEnabled}
           activeTurnModifiers={activeTurnModifiers}
           onPlayCard={onPlayCard}
-          disabled={Boolean(collisionReview) || (diceMode === 'virtual' && diceLocked)}
+          disabled={Boolean(collisionReview || winner) || (diceMode === 'virtual' && diceLocked)}
           diceTurn={diceMode === 'virtual' ? diceTurn : null}
           mode={mode}
         />
@@ -174,8 +207,8 @@ export const GameScreen = ({
       {collisionReview ? (
         <section className="collision-review" aria-live="polite">
           <p className="collision-review__title">
-            Rétrogradation: <strong>{collisionReview.activePlayer}</strong> ({collisionReview.from} →{' '}
-            {collisionReview.to})
+            Rétrogradation: <strong>{collisionReview.activePlayer}</strong> ({collisionReview.from}{' '}
+            → {collisionReview.to})
           </p>
           <button type="button" className="btn btn--primary" onClick={onNextCollision}>
             {collisionReview.isLast ? 'Terminer' : 'Suivant'}

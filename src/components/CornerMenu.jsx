@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const CornerMenu = ({
   onUndo,
@@ -14,10 +14,10 @@ export const CornerMenu = ({
   const [isConfirmingReset, setIsConfirmingReset] = useState(false)
   const containerRef = useRef(null)
 
-  const closeMenu = () => {
+  const closeMenu = useCallback(() => {
     setIsOpen(false)
     setIsConfirmingReset(false)
-  }
+  }, [])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -43,7 +43,7 @@ export const CornerMenu = ({
       document.removeEventListener('touchstart', handleClickOutside)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen])
+  }, [isOpen, closeMenu])
 
   const handleUndo = () => {
     onUndo()
@@ -129,11 +129,7 @@ export const CornerMenu = ({
             <div className="corner-menu__confirm">
               <p className="corner-menu__confirm-title">Recommencer la partie ?</p>
               <div className="corner-menu__confirm-actions">
-                <button
-                  type="button"
-                  className="btn btn--danger"
-                  onClick={handleResetConfirm}
-                >
+                <button type="button" className="btn btn--danger" onClick={handleResetConfirm}>
                   Confirmer
                 </button>
                 <button

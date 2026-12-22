@@ -2,13 +2,14 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import {
-  REVEALABLE_EVENT_TYPES,
   buildCollisionReviewQueue,
   buildRevealQueue,
   buildRowsByPlayer,
   playDowngradeSound,
   preloadCardImages,
+  REVEALABLE_EVENT_TYPES,
 } from './App.jsx'
+import soundPlayer from './sound/soundPlayer.js'
 
 describe('buildRowsByPlayer', () => {
   it('bars a score without re-displaying the previous score', () => {
@@ -99,7 +100,10 @@ describe('buildRowsByPlayer', () => {
 
   it('adjusts active row when player.score differs from last active row (e.g. pickpocket, boutique)', () => {
     const snapshot = {
-      players: [{ name: 'Alice', score: 1100 }, { name: 'Bob', score: 400 }],
+      players: [
+        { name: 'Alice', score: 1100 },
+        { name: 'Bob', score: 400 },
+      ],
       events: [
         { type: 'score', player: 'Alice', cumulative: 1000 },
         { type: 'score', player: 'Bob', cumulative: 500 },
@@ -120,7 +124,10 @@ describe('buildRowsByPlayer', () => {
 
   it('clears displayed bust marks when effaceur is played and resumes counting from 0', () => {
     const snapshot = {
-      players: [{ name: 'Alice', score: 1200, failedTurnsInRow: 1 }, { name: 'Bob', score: 0 }],
+      players: [
+        { name: 'Alice', score: 1200, failedTurnsInRow: 1 },
+        { name: 'Bob', score: 0 },
+      ],
       events: [
         { type: 'score', player: 'Alice', cumulative: 1200 },
         { type: 'bust', player: 'Alice' },
@@ -206,36 +213,13 @@ describe('buildRowsByPlayer', () => {
     ])
   })
 
-  it('synthesizes the dramatic downgrade sound when AudioContext is available', () => {
-    const startMock = vi.fn()
-    const stopMock = vi.fn()
-    const connectMock = vi.fn()
-
-    window.AudioContext = class {
-      currentTime = 0
-      destination = {}
-      createGain() {
-        return {
-          gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-          connect: connectMock,
-        }
-      }
-      createOscillator() {
-        return {
-          type: 'sine',
-          frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-          connect: connectMock,
-          start: startMock,
-          stop: stopMock,
-        }
-      }
-    }
+  it('delegates downgrade sound playback to shared soundPlayer', () => {
+    const playSpy = vi.spyOn(soundPlayer, 'play').mockReturnValue(true)
 
     playDowngradeSound()
 
-    expect(startMock).toHaveBeenCalledTimes(8)
-    expect(stopMock).toHaveBeenCalledTimes(8)
-    delete window.AudioContext
+    expect(playSpy).toHaveBeenCalledWith('downgrade', undefined)
+    playSpy.mockRestore()
   })
 
   it('preloads card images sequentially one by one and reports progress', () => {

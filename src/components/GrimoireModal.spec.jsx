@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GrimoireModal } from './GrimoireModal.jsx'
@@ -42,13 +41,7 @@ describe('GrimoireModal', () => {
       'achievement:coup-declat',
     ]
 
-    render(
-      <GrimoireModal
-        isOpen={true}
-        discoveredIds={discoveredIds}
-        onClose={vi.fn()}
-      />
-    )
+    render(<GrimoireModal isOpen={true} discoveredIds={discoveredIds} onClose={vi.fn()} />)
 
     // Counts updated
     expect(screen.getByText(/🃏 Cartes \(1\/37\)/)).toBeTruthy()
@@ -58,20 +51,18 @@ describe('GrimoireModal', () => {
 
     // Discovered card
     expect(screen.getByText('🛡️ Le Bouclier')).toBeTruthy()
-    expect(
-      screen.getByText(/Annule une chute de palier quelle qu’en soit l’origine/)
-    ).toBeTruthy()
+    expect(screen.getByText(/Annule une chute de palier quelle qu’en soit l’origine/)).toBeTruthy()
 
     // Discovered magic number
     expect(screen.getByText('🍀 Porte-bonheur')).toBeTruthy()
-    expect(
-      screen.getByText('Pioche 1 carte aléatoire (probabilités normales)')
-    ).toBeTruthy()
+    expect(screen.getByText('Pioche 1 carte aléatoire (probabilités normales)')).toBeTruthy()
 
     // Discovered event
     expect(screen.getByText('🍹 Happy Hour')).toBeTruthy()
     expect(
-      screen.getByText('Les 5 isolés valent 100 pts pendant ce tour de table ; groupes et suites gardent leur barème normal.')
+      screen.getByText(
+        'Les 5 isolés valent 100 pts pendant ce tour de table ; groupes et suites gardent leur barème normal.'
+      )
     ).toBeTruthy()
 
     // Discovered achievement
@@ -87,13 +78,7 @@ describe('GrimoireModal', () => {
 
   it('falls back to emoji if discovered card image fails to load', () => {
     const discoveredIds = ['card:bouclier']
-    render(
-      <GrimoireModal
-        isOpen={true}
-        discoveredIds={discoveredIds}
-        onClose={vi.fn()}
-      />
-    )
+    render(<GrimoireModal isOpen={true} discoveredIds={discoveredIds} onClose={vi.fn()} />)
 
     const img = screen.getByAltText('🛡️ Le Bouclier')
     expect(img).toBeTruthy()
