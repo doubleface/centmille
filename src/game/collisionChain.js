@@ -8,7 +8,12 @@ export function applyCollisionChain(players, justValidatedIndex, options = {}) {
     return []
   }
 
-  const { truce = false, directDropCount = 1, cascadeDropCount = 1 } = options ?? {}
+  const {
+    truce = false,
+    directDropCount = 1,
+    cascadeDropCount = 1,
+    tierFloorEnabled = false,
+  } = options ?? {}
   if (truce) return []
 
   const collisions = []
@@ -28,11 +33,12 @@ export function applyCollisionChain(players, justValidatedIndex, options = {}) {
       const previousScore = candidate.score
       const isDirect = triggerPlayerIndex === justValidatedIndex
       const drops = isDirect ? directDropCount : cascadeDropCount
+      const floor = tierFloorEnabled ? (candidate.highestTierReached ?? 0) : 0
 
       if (typeof candidate.dropMultipleCheckpoints === 'function') {
-        candidate.dropMultipleCheckpoints(drops)
+        candidate.dropMultipleCheckpoints(drops, { floor })
       } else {
-        candidate.dropToPreviousCheckpoint()
+        candidate.dropToPreviousCheckpoint({ floor })
       }
 
       if (candidate.score !== previousScore) {

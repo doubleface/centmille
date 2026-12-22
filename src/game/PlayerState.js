@@ -32,9 +32,12 @@ export class PlayerState {
     this.previousCheckpointScore = this.checkpointHistory.at(-2) ?? 0
   }
 
-  dropMultipleCheckpoints(count = 1) {
+  dropMultipleCheckpoints(count = 1, { floor = 0 } = {}) {
     const drops = Math.max(0, Math.floor(count))
     if (drops === 0) return
+
+    const safeFloor = Math.max(0, floor)
+    if (safeFloor > 0 && this.score <= safeFloor) return
 
     if (this.score > 0) {
       this.scoreBeforeLastDrop = this.score
@@ -48,30 +51,35 @@ export class PlayerState {
       }
     }
 
+    if (safeFloor > 0 && (this.checkpointHistory.at(-1) ?? 0) < safeFloor) {
+      this.checkpointHistory.push(safeFloor)
+    }
+
     this.score = this.checkpointHistory.at(-1) ?? 0
     this.previousCheckpointScore = this.checkpointHistory.at(-2) ?? 0
   }
 
-  dropToPreviousCheckpoint() {
-    this.dropMultipleCheckpoints(1)
+  dropToPreviousCheckpoint(options) {
+    this.dropMultipleCheckpoints(1, options)
   }
 
-  dropHalfGap() {
+  dropHalfGap({ floor = 0 } = {}) {
     const from = this.score
-    const to = this.previousCheckpointScore
+    const safeFloor = Math.max(0, floor)
+    const to = Math.max(safeFloor, this.previousCheckpointScore)
 
     if (from > 0) {
       this.scoreBeforeLastDrop = from
     }
 
     const loss = Math.floor((from - to) / 200) * 100
-    const newScore = from - loss
+    const newScore = Math.max(to, from - loss)
 
     if (this.checkpointHistory.length > 1) {
       this.checkpointHistory.pop()
     }
 
-    if (newScore > to) {
+    if (newScore > (this.checkpointHistory.at(-1) ?? 0)) {
       this.checkpointHistory.push(newScore)
     }
 
@@ -97,11 +105,11 @@ export class PlayerState {
   }
 
   failTurn(options = {}) {
-    const { extraPenalty = 0 } = options ?? {}
+    const { extraPenalty = 0, floor = 0 } = options ?? {}
     this.failedTurnsInRow += 1 + extraPenalty
 
     if (this.failedTurnsInRow >= 3) {
-      this.dropToPreviousCheckpoint()
+      this.dropToPreviousCheckpoint({ floor })
       this.failedTurnsInRow = 0
       return { checkpointDrop: true }
     }

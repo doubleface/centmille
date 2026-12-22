@@ -296,4 +296,39 @@ describe('ScoreInput', () => {
     fireEvent.change(input, { target: { value: '400' } })
     expect(screen.getByTestId('score-preview').textContent).toContain('Malédiction')
   })
+
+  it('applies tableMultiplier and allows overshoot win preview', () => {
+    render(
+      <ScoreInput
+        currentPlayer={{ name: 'Alice', score: 99000, hasOpened: true, highestTierReached: 80000 }}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+        targetScore={100000}
+        tableMultiplier={3}
+        allowOvershootWin={true}
+      />
+    )
+    const input = screen.getByLabelText('Score du tour')
+    fireEvent.change(input, { target: { value: '500' } })
+    expect(screen.getByTestId('score-preview').textContent).toContain('500 →')
+    expect(screen.getByTestId('score-preview').textContent).toContain('Victoire !')
+  })
+
+  it('switches score preview to x1 precision finish when exact target is close', () => {
+    render(
+      <ScoreInput
+        currentPlayer={{ name: 'Alice', score: 97000, hasOpened: true, highestTierReached: 80000 }}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+        targetScore={100000}
+        tableMultiplier={8}
+        allowOvershootWin={false}
+      />
+    )
+    const input = screen.getByLabelText('Score du tour')
+    fireEvent.change(input, { target: { value: '500' } })
+    expect(screen.getByTestId('score-preview').textContent).toContain('97')
+    expect(screen.getByTestId('score-preview').textContent).toContain('500')
+    expect(screen.getByTestId('score-preview').textContent).not.toContain('Dépassement')
+  })
 })

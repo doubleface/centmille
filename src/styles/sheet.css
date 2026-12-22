@@ -785,6 +785,19 @@ body {
 }
 
 /* ---------- Bandeau événement de table ---------- */
+.escalation-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.9rem;
+  background: #ffedd5;
+  border: 2px solid #c2410c;
+  border-radius: 12px 6px 14px 8px / 8px 12px 6px 14px;
+  color: #9a3412;
+  font-family: 'Caveat', cursive;
+  font-weight: 700;
+  font-size: 1.25rem;
+  text-align: center;
+}
+
 .table-event-banner {
   margin: 0 0 1rem;
   padding: 0.6rem 1rem;

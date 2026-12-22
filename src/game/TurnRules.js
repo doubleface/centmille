@@ -31,6 +31,9 @@ export class TurnRules {
 
   computeScore(turnScore, modifiers = {}) {
     let score = this.applyRounding(turnScore, { roundUpTo100: modifiers.arrondi })
+    if (Number.isInteger(modifiers.tableMultiplier) && modifiers.tableMultiplier > 1) {
+      score *= modifiers.tableMultiplier
+    }
     if (modifiers.contratTarget !== null && modifiers.contratTarget !== undefined) score *= 2
     if (modifiers.doubleur) score *= 2
     if (modifiers.toutOuRien) score *= 3

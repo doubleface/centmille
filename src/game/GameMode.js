@@ -1,3 +1,23 @@
+export const CENT_MILLE_ESCALATION_STEPS = Object.freeze([
+  Object.freeze({ threshold: 10000, multiplier: 2 }),
+  Object.freeze({ threshold: 25000, multiplier: 3 }),
+  Object.freeze({ threshold: 50000, multiplier: 5 }),
+  Object.freeze({ threshold: 75000, multiplier: 8 }),
+])
+
+export function getEffectiveTableMultiplier(
+  playerScore,
+  targetScore,
+  tableMultiplier,
+  allowOvershootWin
+) {
+  if (!Number.isInteger(tableMultiplier) || tableMultiplier <= 1) return 1
+  if (!allowOvershootWin && targetScore - playerScore < 500 * tableMultiplier) {
+    return 1
+  }
+  return tableMultiplier
+}
+
 export const QUICK_10K = Object.freeze({
   id: 'quick-10k',
   targetScore: 10000,
@@ -21,12 +41,18 @@ export const QUICK_10K = Object.freeze({
   allowedTableEventIds: null,
   allowedAchievementIds: null,
   periodicTableEventsEnabled: false,
+  periodicTableEventInterval: 10,
   crownEnabled: false,
   redZoneSabotageEnabled: false,
+  redZoneSabotageMaxRecipients: null,
   consolationProbability: 0,
   consolationCollisionOnly: false,
   pickpocketAmount: 1000,
   welcomeCardThreshold: null,
+  escalationEnabled: false,
+  escalationSteps: Object.freeze([]),
+  tierFloorEnabled: false,
+  allowOvershootWin: false,
 })
 
 export const CENT_MILLE = Object.freeze({
@@ -52,12 +78,18 @@ export const CENT_MILLE = Object.freeze({
   allowedTableEventIds: null,
   allowedAchievementIds: null,
   periodicTableEventsEnabled: true,
+  periodicTableEventInterval: 10,
   crownEnabled: true,
   redZoneSabotageEnabled: true,
+  redZoneSabotageMaxRecipients: null,
   consolationProbability: 1 / 3,
   consolationCollisionOnly: false,
   pickpocketAmount: 1000,
   welcomeCardThreshold: null,
+  escalationEnabled: false,
+  escalationSteps: Object.freeze([]),
+  tierFloorEnabled: false,
+  allowOvershootWin: false,
 })
 
 export const DIX_MILLE_BONUS = Object.freeze({
@@ -108,12 +140,18 @@ export const DIX_MILLE_BONUS = Object.freeze({
   ]),
   allowedAchievementIds: Object.freeze(['premier-sang', 'miracule', 'coup-declat']),
   periodicTableEventsEnabled: false,
+  periodicTableEventInterval: 10,
   crownEnabled: false,
   redZoneSabotageEnabled: false,
+  redZoneSabotageMaxRecipients: null,
   consolationProbability: 0.5,
   consolationCollisionOnly: true,
   pickpocketAmount: 500,
   welcomeCardThreshold: 1000,
+  escalationEnabled: false,
+  escalationSteps: Object.freeze([]),
+  tierFloorEnabled: false,
+  allowOvershootWin: false,
 })
 
 function cloneMode(base) {
@@ -124,6 +162,7 @@ function cloneMode(base) {
     deckCardIds: base.deckCardIds ? [...base.deckCardIds] : null,
     allowedTableEventIds: base.allowedTableEventIds ? [...base.allowedTableEventIds] : null,
     allowedAchievementIds: base.allowedAchievementIds ? [...base.allowedAchievementIds] : null,
+    escalationSteps: [],
   }
 }
 
@@ -131,12 +170,26 @@ export function resolveGameMode(options = {}) {
   const opts = options ?? {}
 
   if (opts.mode === 'cent-mille') {
+    const escalationEnabled = Boolean(opts.escalationEnabled)
     return {
       ...cloneMode(CENT_MILLE),
       targetScore: opts.targetScore ?? CENT_MILLE.targetScore,
       openingScore: opts.openingScore ?? CENT_MILLE.openingScore,
       redZoneEnabled: opts.redZoneEnabled ?? CENT_MILLE.redZoneEnabled,
       shopEnabled: opts.shopEnabled ?? CENT_MILLE.shopEnabled,
+      escalationEnabled,
+      escalationSteps: escalationEnabled
+        ? CENT_MILLE_ESCALATION_STEPS.map((step) => ({ ...step }))
+        : [],
+      tierFloorEnabled: opts.tierFloorEnabled ?? escalationEnabled,
+      allowOvershootWin: opts.allowOvershootWin ?? false,
+      periodicTableEventInterval: opts.periodicTableEventInterval ?? (escalationEnabled ? 5 : 10),
+      redZoneSabotageMaxRecipients:
+        opts.redZoneSabotageMaxRecipients !== undefined
+          ? opts.redZoneSabotageMaxRecipients
+          : escalationEnabled
+            ? 1
+            : null,
     }
   }
 

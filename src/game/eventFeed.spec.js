@@ -62,11 +62,13 @@ describe('eventFeed', () => {
       { type: 'bounty-claimed', hunter: 'Bob', leader: 'Alice' },
       { type: 'boomerang', player: 'Bob', attacker: 'Alice' },
       { type: 'pandora-curse', player: 'Alice' },
+      { type: 'escalation-changed', player: 'Alice', multiplier: 2, threshold: 20000 },
       { type: 'unknown-event' },
     ]
 
     const log = buildFullLogEntries(events)
-    expect(log[0].message).toContain('malédiction de Pandore')
+    expect(log[0].message).toContain('Escalade ×2')
+    expect(log[1].message).toContain('malédiction de Pandore')
     expect(log.at(-1).message).toContain('Alice valide +600 pts')
     expect(log.some((entry) => entry.message.includes('chute de 600 à 600'))).toBe(false)
     expect(log.some((entry) => entry.message.includes('unknown-card'))).toBe(true)

@@ -93,6 +93,8 @@ export const formatFeedEvent = (event) => {
       return `🪃 ${event.player} renvoie la carte sur ${event.attacker}.`
     case 'pandora-curse':
       return `📦 ${event.player} subit la malédiction de Pandore.`
+    case 'escalation-changed':
+      return `🔥 Escalade ×${event.multiplier} déclenchée par ${event.player} (${formatNumber(event.threshold)} pts) !`
     default:
       return null
   }

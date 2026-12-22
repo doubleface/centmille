@@ -286,4 +286,35 @@ describe('faces du plateau réellement rendues, sans mock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Arrêter et marquer' }))
     expect(onFinish).toHaveBeenCalledWith({ bombTargetIndex: 2 })
   })
+
+  it('affiche le score escaladé et la victoire par dépassement autorisé', () => {
+    render(
+      <DiceTray
+        turn={rollDiceTurn(newDiceTurn(), [1, 1, 1, 2, 3])}
+        player={{ name: 'Alice', score: 99000, hasOpened: true }}
+        openingScore={500}
+        targetScore={100000}
+        tableMultiplier={3}
+        allowOvershootWin={true}
+      />
+    )
+    expect(screen.getByText(/Score après cartes/).textContent).toBe('Score après cartes : 3000 pts')
+    expect(screen.getByText(/Victoire atteinte \(102000 pts\)/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Arrêter et marquer' }).disabled).toBe(false)
+  })
+
+  it('bascule en ×1 pour la finition pile quand la cible est proche', () => {
+    render(
+      <DiceTray
+        turn={rollDiceTurn(newDiceTurn(), [1, 1, 1, 2, 3])}
+        player={{ name: 'Alice', score: 97000, hasOpened: true }}
+        openingScore={500}
+        targetScore={100000}
+        tableMultiplier={8}
+        allowOvershootWin={false}
+      />
+    )
+    expect(screen.queryByText(/Score après cartes/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Arrêter et marquer' }).disabled).toBe(false)
+  })
 })

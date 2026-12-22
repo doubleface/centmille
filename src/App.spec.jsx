@@ -179,11 +179,12 @@ describe('buildRowsByPlayer', () => {
       { type: 'pandora-curse', player: 'Alice' },
       { type: 'boomerang', player: 'Alice', attacker: 'Bob' },
       { type: 'card-played', player: 'Alice', cardId: 'gel' },
+      { type: 'escalation-changed', player: 'Alice', multiplier: 2, threshold: 20000 },
       { type: 'downgrade', player: 'Bob', from: 1000, to: 500 },
     ]
 
     const queue = buildRevealQueue(actionEvents)
-    expect(queue).toHaveLength(12)
+    expect(queue).toHaveLength(13)
     expect(queue.map((e) => e.type)).toEqual([
       'card-drawn',
       'magic-number',
@@ -197,8 +198,9 @@ describe('buildRowsByPlayer', () => {
       'pandora-curse',
       'boomerang',
       'card-played',
+      'escalation-changed',
     ])
-    expect(REVEALABLE_EVENT_TYPES).toHaveLength(12)
+    expect(REVEALABLE_EVENT_TYPES).toHaveLength(13)
   })
 
   it('handles null snapshot and initial bust before any score', () => {

@@ -79,6 +79,9 @@ export function validatePlayCard(game, cardId, payload = {}) {
     if (!game.findPickpocketTarget()) {
       throw new Error(`No opponent with at least ${amount} points`)
     }
+    if (!game.canGrantBonusPoints(player, amount)) {
+      throw new Error('Pickpocket would exceed target score')
+    }
   }
 
   if (cardId === 'teleporteur') {
@@ -91,7 +94,7 @@ export function validatePlayCard(game, cardId, payload = {}) {
   const turn = nextDiceTurn ?? game.diceTurn
   if (game.diceMode === 'virtual' && turn.phase === 'ready') {
     const modifiers = {
-      ...game.activeTurnModifiers,
+      ...game.getEffectiveTurnModifiers(),
       arrondi: game.activeTurnModifiers.arrondi || effectCardId === 'arrondi',
       doubleur: game.activeTurnModifiers.doubleur || effectCardId === 'doubleur',
       toutOuRien: game.activeTurnModifiers.toutOuRien || effectCardId === 'tout-ou-rien',
@@ -105,7 +108,7 @@ export function validatePlayCard(game, cardId, payload = {}) {
       projectedScore += game.modeConfig.pickpocketAmount ?? 1000
     }
     // En ready, ni arrêter sans lancer ni relancer après dépassement ne serait légal.
-    if (projectedScore + diceTurnScore(turn, modifiers) > game.targetScore) {
+    if (game.isBlockedByOvershoot(projectedScore + diceTurnScore(turn, modifiers))) {
       throw new Error('Cette carte dépasserait la cible avant le lancer obligatoire.')
     }
   }

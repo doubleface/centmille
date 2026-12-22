@@ -247,4 +247,17 @@ describe('applyCollisionChain', () => {
     expect(collisions).toHaveLength(1)
     expect(bob.score).toBe(500)
   })
+
+  it('respects tierFloorEnabled safety net on collisions', () => {
+    const alice = new PlayerState('Alice')
+    const bob = new PlayerState('Bob')
+    alice.score = 22000
+    bob.score = 22000
+    bob.highestTierReached = 20000
+    bob.checkpointHistory = [0, 15000, 22000]
+
+    const collisions = applyCollisionChain([alice, bob], 0, { tierFloorEnabled: true })
+    expect(collisions).toHaveLength(1)
+    expect(bob.score).toBe(20000)
+  })
 })

@@ -16,6 +16,12 @@ export function serializeGame(game) {
     redZoneEnabled: game.modeConfig.redZoneEnabled,
     redZoneThreshold: game.modeConfig.redZoneThreshold,
     shopEnabled: game.modeConfig.shopEnabled,
+    escalationEnabled: game.modeConfig.escalationEnabled,
+    tierFloorEnabled: game.modeConfig.tierFloorEnabled,
+    allowOvershootWin: game.modeConfig.allowOvershootWin,
+    periodicTableEventInterval: game.modeConfig.periodicTableEventInterval,
+    redZoneSabotageMaxRecipients: game.modeConfig.redZoneSabotageMaxRecipients,
+    tableMultiplier: game.tableMultiplier,
     handLimit: game.modeConfig.handLimit,
     currentPlayerIndex: game.currentPlayerIndex,
     players: game.players.map((player) => player.toSnapshot()),
@@ -70,7 +76,16 @@ export function deserializeGame(GameClass, snapshot) {
     openingScore: snapshot.openingScore,
     redZoneEnabled: snapshot.redZoneEnabled,
     shopEnabled: snapshot.shopEnabled,
+    escalationEnabled: snapshot.escalationEnabled,
+    tierFloorEnabled: snapshot.tierFloorEnabled,
+    allowOvershootWin: snapshot.allowOvershootWin,
+    periodicTableEventInterval: snapshot.periodicTableEventInterval,
+    redZoneSabotageMaxRecipients: snapshot.redZoneSabotageMaxRecipients,
   })
+  game.tableMultiplier =
+    Number.isInteger(snapshot.tableMultiplier) && snapshot.tableMultiplier >= 1
+      ? snapshot.tableMultiplier
+      : 1
 
   if (snapshot.diceMode === 'virtual') {
     game.setDiceMode('virtual')

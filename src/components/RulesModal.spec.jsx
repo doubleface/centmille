@@ -42,5 +42,17 @@ describe('RulesModal', () => {
     expect(screen.getByTestId('rules-mode-section').textContent).toContain('Cent Mille (100 000)')
     expect(screen.getByTestId('rules-mode-section').textContent).toContain('ouverte aux paliers')
     expect(screen.getByTestId('rules-mode-section').textContent).toContain('active')
+
+    rerender(
+      <RulesModal
+        isOpen={true}
+        mode="cent-mille"
+        escalationEnabled={true}
+        allowOvershootWin={true}
+        onClose={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('rules-mode-section').textContent).toContain('Escalade')
+    expect(screen.getByText(/atteindre ou dépasser/)).toBeTruthy()
   })
 })

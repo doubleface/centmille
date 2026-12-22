@@ -375,4 +375,39 @@ describe('PlayerState', () => {
     expect(() => PlayerState.fromSnapshot('invalid')).toThrow('Snapshot must be an object')
     expect(() => PlayerState.fromSnapshot(123)).toThrow('Snapshot must be an object')
   })
+
+  it('respects floor option on dropMultipleCheckpoints, dropHalfGap and failTurn', () => {
+    const player = new PlayerState('Zoe')
+    player.score = 20000
+    player.checkpointHistory = [0, 15000, 20000]
+    player.previousCheckpointScore = 15000
+
+    // Already at floor -> no-op
+    player.dropMultipleCheckpoints(1, { floor: 20000 })
+    expect(player.score).toBe(20000)
+
+    // Drop across floor clamps to floor
+    player.score = 22000
+    player.checkpointHistory = [0, 15000, 22000]
+    player.previousCheckpointScore = 15000
+    player.dropMultipleCheckpoints(2, { floor: 20000 })
+    expect(player.score).toBe(20000)
+    expect(player.checkpointHistory).toEqual([0, 20000])
+
+    // dropHalfGap clamps target to floor
+    player.score = 22000
+    player.checkpointHistory = [0, 15000, 22000]
+    player.previousCheckpointScore = 15000
+    player.dropHalfGap({ floor: 20000 })
+    expect(player.score).toBe(21000)
+
+    // failTurn passes floor through to dropToPreviousCheckpoint
+    player.score = 21500
+    player.checkpointHistory = [0, 15000, 21500]
+    player.previousCheckpointScore = 15000
+    player.failedTurnsInRow = 2
+    const failRes = player.failTurn({ floor: 20000 })
+    expect(failRes.checkpointDrop).toBe(true)
+    expect(player.score).toBe(20000)
+  })
 })

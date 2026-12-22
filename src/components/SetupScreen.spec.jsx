@@ -105,21 +105,31 @@ describe('SetupScreen', () => {
 
     const redZoneToggle = screen.getByTestId('toggle-red-zone')
     const shopToggle = screen.getByTestId('toggle-shop')
+    const escalationToggle = screen.getByTestId('toggle-escalation')
+    const overshootToggle = screen.getByTestId('toggle-allow-overshoot')
 
     expect(redZoneToggle.checked).toBe(true)
     expect(shopToggle.checked).toBe(true)
+    expect(escalationToggle.checked).toBe(true)
+    expect(overshootToggle.checked).toBe(false)
 
     fireEvent.click(redZoneToggle)
     fireEvent.click(shopToggle)
+    fireEvent.click(escalationToggle)
+    fireEvent.click(overshootToggle)
 
     expect(redZoneToggle.checked).toBe(false)
     expect(shopToggle.checked).toBe(false)
+    expect(escalationToggle.checked).toBe(false)
+    expect(overshootToggle.checked).toBe(true)
 
     fireEvent.click(screen.getByText('Commencer la partie'))
     expect(onStart).toHaveBeenCalledWith(['Joueur 1', 'Joueur 2'], {
       mode: 'cent-mille',
       redZoneEnabled: false,
       shopEnabled: false,
+      escalationEnabled: false,
+      allowOvershootWin: true,
     })
   })
 

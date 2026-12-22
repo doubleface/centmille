@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { CENT_MILLE, DIX_MILLE_BONUS, isBonusMode, QUICK_10K, resolveGameMode } from './GameMode.js'
+import {
+  CENT_MILLE,
+  CENT_MILLE_ESCALATION_STEPS,
+  DIX_MILLE_BONUS,
+  getEffectiveTableMultiplier,
+  isBonusMode,
+  QUICK_10K,
+  resolveGameMode,
+} from './GameMode.js'
 
 describe('GameMode', () => {
   it('defines QUICK_10K mode with accurate presets', () => {
@@ -26,12 +34,18 @@ describe('GameMode', () => {
       allowedTableEventIds: null,
       allowedAchievementIds: null,
       periodicTableEventsEnabled: false,
+      periodicTableEventInterval: 10,
       crownEnabled: false,
       redZoneSabotageEnabled: false,
+      redZoneSabotageMaxRecipients: null,
       consolationProbability: 0,
       consolationCollisionOnly: false,
       pickpocketAmount: 1000,
       welcomeCardThreshold: null,
+      escalationEnabled: false,
+      escalationSteps: [],
+      tierFloorEnabled: false,
+      allowOvershootWin: false,
     })
   })
 
@@ -59,12 +73,18 @@ describe('GameMode', () => {
       allowedTableEventIds: null,
       allowedAchievementIds: null,
       periodicTableEventsEnabled: true,
+      periodicTableEventInterval: 10,
       crownEnabled: true,
       redZoneSabotageEnabled: true,
+      redZoneSabotageMaxRecipients: null,
       consolationProbability: 1 / 3,
       consolationCollisionOnly: false,
       pickpocketAmount: 1000,
       welcomeCardThreshold: null,
+      escalationEnabled: false,
+      escalationSteps: [],
+      tierFloorEnabled: false,
+      allowOvershootWin: false,
     })
   })
 
@@ -117,12 +137,18 @@ describe('GameMode', () => {
       ],
       allowedAchievementIds: ['premier-sang', 'miracule', 'coup-declat'],
       periodicTableEventsEnabled: false,
+      periodicTableEventInterval: 10,
       crownEnabled: false,
       redZoneSabotageEnabled: false,
+      redZoneSabotageMaxRecipients: null,
       consolationProbability: 0.5,
       consolationCollisionOnly: true,
       pickpocketAmount: 500,
       welcomeCardThreshold: 1000,
+      escalationEnabled: false,
+      escalationSteps: [],
+      tierFloorEnabled: false,
+      allowOvershootWin: false,
     })
     expect(Object.isFrozen(DIX_MILLE_BONUS)).toBe(true)
     expect(Object.isFrozen(DIX_MILLE_BONUS.tiers)).toBe(true)
@@ -179,6 +205,44 @@ describe('GameMode', () => {
       redZoneEnabled: false,
       shopEnabled: false,
     })
+  })
+
+  it('enables Recipe A escalation defaults when escalationEnabled is true', () => {
+    const config = resolveGameMode({
+      mode: 'cent-mille',
+      escalationEnabled: true,
+      allowOvershootWin: true,
+    })
+    expect(config.escalationEnabled).toBe(true)
+    expect(config.escalationSteps).toEqual([
+      { threshold: 10000, multiplier: 2 },
+      { threshold: 25000, multiplier: 3 },
+      { threshold: 50000, multiplier: 5 },
+      { threshold: 75000, multiplier: 8 },
+    ])
+    expect(config.escalationSteps).toEqual(CENT_MILLE_ESCALATION_STEPS)
+    expect(config.tierFloorEnabled).toBe(true)
+    expect(config.periodicTableEventInterval).toBe(5)
+    expect(config.redZoneSabotageMaxRecipients).toBe(1)
+    expect(config.allowOvershootWin).toBe(true)
+
+    const custom = resolveGameMode({
+      mode: 'cent-mille',
+      escalationEnabled: true,
+      redZoneSabotageMaxRecipients: 2,
+    })
+    expect(custom.redZoneSabotageMaxRecipients).toBe(2)
+  })
+
+  it('computes effective table multiplier with precision finish in exact mode', () => {
+    expect(getEffectiveTableMultiplier(0, 100000, 1, false)).toBe(1)
+    expect(getEffectiveTableMultiplier(0, 100000, 0, false)).toBe(1)
+    expect(getEffectiveTableMultiplier(0, 100000, 2.5, false)).toBe(1)
+    expect(getEffectiveTableMultiplier(99000, 100000, 8, true)).toBe(8)
+    expect(getEffectiveTableMultiplier(96000, 100000, 8, false)).toBe(8)
+    expect(getEffectiveTableMultiplier(96100, 100000, 8, false)).toBe(1)
+    expect(getEffectiveTableMultiplier(99500, 100000, 2, false)).toBe(1)
+    expect(getEffectiveTableMultiplier(99000, 100000, 2, false)).toBe(2)
   })
 
   it('resolves DIX_MILLE_BONUS when mode is "dix-mille-bonus" with mutable copies', () => {

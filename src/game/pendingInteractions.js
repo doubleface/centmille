@@ -126,7 +126,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
         victim.checkpointHistory = [...interaction.checkpointHistoryBefore]
         victim.score = victim.checkpointHistory.at(-1) ?? 0
         victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
-        victim.dropHalfGap()
+        victim.dropHalfGap({ floor: game.getPlayerFloor(victim) })
         actionEvents.push({
           type: 'parachute-used',
           player: victim.name,
@@ -143,7 +143,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
           const attacker = game.players[interaction.attackerIndex]
           const attackerFrom = attacker.score
           const attackerCheckpointsBefore = [...attacker.checkpointHistory]
-          attacker.dropMultipleCheckpoints(1)
+          attacker.dropMultipleCheckpoints(1, { floor: game.getPlayerFloor(attacker) })
           const attackerTo = attacker.score
           if (attackerFrom !== attackerTo) {
             actionEvents.push({
@@ -176,6 +176,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
               truce: isTreve,
               directDropCount: cascadeDropCount,
               cascadeDropCount,
+              tierFloorEnabled: Boolean(game.modeConfig.tierFloorEnabled),
             })
             for (const cascade of cascades) {
               actionEvents.push({

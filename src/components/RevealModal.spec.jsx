@@ -247,6 +247,21 @@ describe('RevealModal', () => {
       expect(screen.getByText(/statut Malédiction pour son prochain tour/)).toBeTruthy()
     })
 
+    it('renders escalation-changed event', () => {
+      render(
+        <RevealModal
+          revealEvent={{
+            type: 'escalation-changed',
+            player: 'Alice',
+            multiplier: 2,
+            threshold: 20000,
+          }}
+        />
+      )
+      expect(screen.getByText('🔥 Escalade ×2 !')).toBeTruthy()
+      expect(screen.getByText(/multipliés par 2/)).toBeTruthy()
+    })
+
     it('renders fallback for custom/unknown event type', () => {
       const revealEvent = {
         type: 'mystery-event',

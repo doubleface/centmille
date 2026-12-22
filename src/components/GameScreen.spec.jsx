@@ -190,4 +190,61 @@ describe('GameScreen', () => {
     fireEvent.click(grimoireItem)
     expect(onOpenGrimoire).toHaveBeenCalledTimes(1)
   })
+
+  it('renders escalation banner at x1 and x2+ when escalationEnabled is true', () => {
+    const { rerender } = render(
+      <GameScreen
+        mode="cent-mille"
+        players={defaultPlayers}
+        playerStates={defaultPlayerStates}
+        currentPlayer={defaultPlayerStates[0]}
+        escalationEnabled={true}
+        tableMultiplier={1}
+        onRecordTurn={vi.fn()}
+        onRecordBust={vi.fn()}
+        onUndo={vi.fn()}
+        onResetGame={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('escalation-banner').textContent).toContain('×1')
+    expect(screen.getByTestId('escalation-banner').textContent).toContain('×2 dès')
+
+    rerender(
+      <GameScreen
+        mode="cent-mille"
+        players={defaultPlayers}
+        playerStates={defaultPlayerStates}
+        currentPlayer={defaultPlayerStates[0]}
+        escalationEnabled={true}
+        tableMultiplier={8}
+        onRecordTurn={vi.fn()}
+        onRecordBust={vi.fn()}
+        onUndo={vi.fn()}
+        onResetGame={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('escalation-banner').textContent).toContain('Escalade ×8')
+    expect(screen.getByTestId('escalation-banner').textContent).not.toContain('dès')
+    expect(screen.getByTestId('escalation-banner').textContent).not.toContain('Finition pile')
+
+    rerender(
+      <GameScreen
+        mode="cent-mille"
+        players={defaultPlayers}
+        playerStates={[{ ...defaultPlayerStates[0], score: 97000 }, defaultPlayerStates[1]]}
+        currentPlayer={{ ...defaultPlayerStates[0], score: 97000 }}
+        escalationEnabled={true}
+        allowOvershootWin={false}
+        tableMultiplier={8}
+        targetScore={100000}
+        onRecordTurn={vi.fn()}
+        onRecordBust={vi.fn()}
+        onUndo={vi.fn()}
+        onResetGame={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('escalation-banner').textContent).toContain(
+      'Finition pile (×1) pour Alice'
+    )
+  })
 })

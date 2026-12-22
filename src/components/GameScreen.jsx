@@ -1,4 +1,9 @@
-import { isBonusMode, resolveGameMode } from '../game/GameMode.js'
+import {
+  CENT_MILLE_ESCALATION_STEPS,
+  getEffectiveTableMultiplier,
+  isBonusMode,
+  resolveGameMode,
+} from '../game/GameMode.js'
 import { CornerMenu } from './CornerMenu.jsx'
 import { DiceTray } from './DiceTray.jsx'
 import { PlayerColumn } from './PlayerColumn.jsx'
@@ -25,6 +30,9 @@ export const GameScreen = ({
   bombState = null,
   redZoneEnabled = false,
   redZoneThreshold = 90000,
+  escalationEnabled = false,
+  allowOvershootWin = false,
+  tableMultiplier = 1,
   activeTurnModifiers = {},
   lastTurnWasBust = false,
   lastPlayedCardId = null,
@@ -50,10 +58,33 @@ export const GameScreen = ({
 }) => {
   const resolvedConfig = modeConfig ?? resolveGameMode({ mode })
   const tiers = resolvedConfig.tiers ?? []
+  const nextEscalationStep = escalationEnabled
+    ? CENT_MILLE_ESCALATION_STEPS.find((step) => step.multiplier > tableMultiplier)
+    : null
+  const effectiveTurnMultiplier = getEffectiveTableMultiplier(
+    currentPlayer?.score ?? 0,
+    targetScore,
+    tableMultiplier,
+    allowOvershootWin
+  )
+  const isPrecisionFinish =
+    tableMultiplier > 1 && effectiveTurnMultiplier === 1 && Boolean(currentPlayer)
 
   return (
     <section className="sheet-screen">
       <h1 className="sheet-screen__title">Partie en cours</h1>
+
+      {escalationEnabled ? (
+        <div className="escalation-banner" data-testid="escalation-banner">
+          {tableMultiplier > 1
+            ? `🔥 Escalade ×${tableMultiplier} — Tous les scores validés sont ×${tableMultiplier}`
+            : '⚡ Escalade active : ×1'}
+          {nextEscalationStep
+            ? ` (×${nextEscalationStep.multiplier} dès ${nextEscalationStep.threshold.toLocaleString('fr-FR')} pts)`
+            : ''}
+          {isPrecisionFinish ? ` · 🎯 Finition pile (×1) pour ${currentPlayer.name}` : ''}
+        </div>
+      ) : null}
 
       {isBonusMode(mode) && activeTableEvent ? (
         <div className="table-event-banner" data-testid="table-event-banner">
@@ -197,6 +228,8 @@ export const GameScreen = ({
           openingScore={openingScore}
           targetScore={targetScore}
           activeTurnModifiers={activeTurnModifiers}
+          tableMultiplier={tableMultiplier}
+          allowOvershootWin={allowOvershootWin}
           onRoll={onRollDice}
           onFinish={onFinishDiceTurn}
           isLocked={diceLocked || Boolean(collisionReview)}
@@ -226,6 +259,8 @@ export const GameScreen = ({
           currentPlayerIndex={currentPlayerIndex}
           openingScore={openingScore}
           activeTurnModifiers={activeTurnModifiers}
+          tableMultiplier={tableMultiplier}
+          allowOvershootWin={allowOvershootWin}
           targetScore={targetScore}
           tiers={tiers}
           truceActive={activeTableEvent?.id === 'treve'}

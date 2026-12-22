@@ -29,6 +29,8 @@ export const SetupScreen = ({
   const [mode, setMode] = useState('quick-10k')
   const [redZoneEnabled, setRedZoneEnabled] = useState(true)
   const [shopEnabled, setShopEnabled] = useState(true)
+  const [escalationEnabled, setEscalationEnabled] = useState(true)
+  const [allowOvershootWin, setAllowOvershootWin] = useState(false)
 
   const handlePlayerChange = (index, value) => {
     setPlayers((previous) =>
@@ -76,7 +78,13 @@ export const SetupScreen = ({
     if (canStart) {
       saveLastPlayers(trimmedPlayers)
       if (mode === 'cent-mille') {
-        onStart(trimmedPlayers, { mode: 'cent-mille', redZoneEnabled, shopEnabled })
+        onStart(trimmedPlayers, {
+          mode: 'cent-mille',
+          redZoneEnabled,
+          shopEnabled,
+          escalationEnabled,
+          allowOvershootWin,
+        })
       } else if (mode === 'dix-mille-bonus') {
         onStart(trimmedPlayers, { mode: 'dix-mille-bonus' })
       } else {
@@ -123,6 +131,24 @@ export const SetupScreen = ({
 
         {mode === 'cent-mille' && (
           <div className="mode-options">
+            <label className="mode-option">
+              <input
+                type="checkbox"
+                data-testid="toggle-escalation"
+                checked={escalationEnabled}
+                onChange={(event) => setEscalationEnabled(event.target.checked)}
+              />
+              <span>⚡ Rythme Escalade (×1→×8, paliers sécurisés, événements /5 tours)</span>
+            </label>
+            <label className="mode-option">
+              <input
+                type="checkbox"
+                data-testid="toggle-allow-overshoot"
+                checked={allowOvershootWin}
+                onChange={(event) => setAllowOvershootWin(event.target.checked)}
+              />
+              <span>🏁 Victoire dès ≥ 100 000 (dépassement autorisé)</span>
+            </label>
             <label className="mode-option">
               <input
                 type="checkbox"

@@ -9,11 +9,17 @@ const MODE_LABELS = {
 
 const formatNumber = (value) => Number(value ?? 0).toLocaleString('fr-FR')
 
-export function RulesModal({ isOpen = false, onClose, mode = 'quick-10k' }) {
+export function RulesModal({
+  isOpen = false,
+  onClose,
+  mode = 'quick-10k',
+  escalationEnabled = false,
+  allowOvershootWin = false,
+}) {
   const dialogRef = useModalA11y({ isOpen, onClose })
   if (!isOpen) return null
 
-  const config = resolveGameMode({ mode })
+  const config = resolveGameMode({ mode, escalationEnabled, allowOvershootWin })
   const modeLabel = MODE_LABELS[config.id] ?? MODE_LABELS['quick-10k']
 
   return (
@@ -81,8 +87,10 @@ export function RulesModal({ isOpen = false, onClose, mode = 'quick-10k' }) {
                 chuter (réactions en chaîne possibles).
               </li>
               <li>
-                <strong>Victoire pile</strong> : atteindre exactement{' '}
-                {formatNumber(config.targetScore)} pts sans dépassement.
+                <strong>Victoire</strong> :{' '}
+                {config.allowOvershootWin
+                  ? `atteindre ou dépasser ${formatNumber(config.targetScore)} pts.`
+                  : `atteindre exactement ${formatNumber(config.targetScore)} pts sans dépassement.`}
               </li>
             </ul>
           </section>
@@ -116,6 +124,13 @@ export function RulesModal({ isOpen = false, onClose, mode = 'quick-10k' }) {
                     <strong>Prime de la Couronne</strong> :{' '}
                     {config.crownEnabled ? 'active' : 'absente'}
                   </li>
+                  {config.escalationEnabled ? (
+                    <li>
+                      <strong>Escalade</strong> : ×2 dès 10 000, ×3 dès 25 000, ×5 dès 50 000, ×8
+                      dès 75 000 (finition pile en ×1 si dépassement désactivé) · paliers sécurisés
+                      · événements tous les {config.periodicTableEventInterval} tours de table.
+                    </li>
+                  ) : null}
                 </>
               ) : (
                 <li>

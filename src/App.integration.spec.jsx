@@ -189,6 +189,8 @@ describe('App Cent Mille integration', () => {
       mode: 'cent-mille',
       redZoneEnabled: false,
       shopEnabled: true,
+      escalationEnabled: true,
+      allowOvershootWin: false,
     })
   })
 
@@ -623,6 +625,8 @@ describe('App Cent Mille integration', () => {
       mode: 'cent-mille',
       redZoneEnabled: false,
       shopEnabled: true,
+      escalationEnabled: false,
+      allowOvershootWin: false,
     })
   })
 

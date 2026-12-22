@@ -160,6 +160,16 @@ function resolveRevealContent(event, modeConfig = null) {
         description: `Pas de chance ! La Boîte de Pandore s'est retournée contre ${event.player} qui reçoit le statut Malédiction pour son prochain tour !`,
       }
     }
+    case 'escalation-changed': {
+      const formattedThreshold = Number(event.threshold ?? 0).toLocaleString('fr-FR')
+      return {
+        title: `🔥 Escalade ×${event.multiplier} !`,
+        subtitle: `Multiplicateur global ×${event.multiplier}`,
+        emoji: '🔥',
+        image: null,
+        description: `${event.player} atteint ${formattedThreshold} points ! À partir de maintenant, tous les scores validés à la table sont multipliés par ${event.multiplier}.`,
+      }
+    }
     default: {
       return {
         title: event.name ?? event.type ?? 'Événement',

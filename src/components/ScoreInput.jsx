@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { getEffectiveTableMultiplier } from '../game/GameMode.js'
 import { TurnRules } from '../game/TurnRules.js'
 
 const turnRules = new TurnRules()
@@ -19,12 +20,26 @@ export const ScoreInput = ({
   currentPlayerIndex = 0,
   openingScore = 500,
   activeTurnModifiers = {},
+  tableMultiplier = 1,
+  allowOvershootWin = false,
   targetScore = 10000,
   tiers = [],
   truceActive = false,
 }) => {
   const [rawTurnScore, setRawTurnScore] = useState('')
   const [selectedBombTarget, setSelectedBombTarget] = useState(null)
+
+  const effectiveTableMultiplier = getEffectiveTableMultiplier(
+    currentPlayer?.score ?? 0,
+    targetScore,
+    tableMultiplier,
+    allowOvershootWin
+  )
+
+  const effectiveModifiers = useMemo(
+    () => ({ ...activeTurnModifiers, tableMultiplier: effectiveTableMultiplier }),
+    [activeTurnModifiers, effectiveTableMultiplier]
+  )
 
   const turnScore = useMemo(() => Number.parseInt(rawTurnScore, 10), [rawTurnScore])
   const isScoreInteger = Number.isInteger(turnScore)
@@ -34,7 +49,7 @@ export const ScoreInput = ({
     : isPositiveStep && turnScore % 100 === 0
 
   const needsOpening = Boolean(currentPlayer && !currentPlayer.hasOpened)
-  const effectiveScore = isScoreInteger ? turnRules.computeScore(turnScore, activeTurnModifiers) : 0
+  const effectiveScore = isScoreInteger ? turnRules.computeScore(turnScore, effectiveModifiers) : 0
   const isOpeningBlocked = needsOpening && effectiveScore < openingScore
   const canValidate = isStepValid && !isOpeningBlocked && !isLocked
 
@@ -65,7 +80,7 @@ export const ScoreInput = ({
       turnScore !== activeTurnModifiers.contratTarget
     const toutOuRienFailed = Boolean(activeTurnModifiers?.toutOuRien && turnScore < 1000)
     const cursedFailed = Boolean(currentPlayer?.status?.cursed && turnScore < 500)
-    const overshoots = projectedScore > targetScore
+    const overshoots = !allowOvershootWin && projectedScore > targetScore
 
     if (contratFailed) {
       return {
@@ -100,8 +115,8 @@ export const ScoreInput = ({
     ]
     let tone = 'normal'
 
-    if (projectedScore === targetScore) {
-      parts.push('🏆 Victoire exacte !')
+    if (allowOvershootWin ? projectedScore >= targetScore : projectedScore === targetScore) {
+      parts.push(allowOvershootWin ? '🏆 Victoire !' : '🏆 Victoire exacte !')
       tone = 'success'
     }
     if (!truceActive) {
@@ -124,6 +139,7 @@ export const ScoreInput = ({
     return { tone, text: parts.join(' · ') }
   }, [
     activeTurnModifiers,
+    allowOvershootWin,
     currentPlayer,
     effectiveScore,
     isOpeningBlocked,

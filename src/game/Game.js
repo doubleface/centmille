@@ -13,7 +13,7 @@ import {
   rollDiceTurn,
   setDiceCapacity,
 } from './DiceTurn.js'
-import { resolveGameMode } from './GameMode.js'
+import { getEffectiveTableMultiplier, resolveGameMode } from './GameMode.js'
 import { deserializeGame, serializeGame } from './gameSnapshot.js'
 import { checkMagicNumber } from './magicNumbers.js'
 import { PlayerState } from './PlayerState.js'
@@ -81,6 +81,7 @@ export class Game {
     this.turnDirection = 1
     this.turnsPlayedInRound = 0
     this.tableRoundCount = 0
+    this.tableMultiplier = 1
     this.firstBloodAwarded = false
     this.coupDeclatAwarded = false
     this.lastPlayedCardId = null
@@ -113,6 +114,74 @@ export class Game {
 
   getCurrentPlayer() {
     return this.players[this.currentPlayerIndex]
+  }
+
+  getEffectiveTurnMultiplier(player = this.getCurrentPlayer()) {
+    return getEffectiveTableMultiplier(
+      player.score,
+      this.targetScore,
+      this.tableMultiplier,
+      this.modeConfig.allowOvershootWin
+    )
+  }
+
+  getEffectiveTurnModifiers() {
+    return {
+      ...this.activeTurnModifiers,
+      tableMultiplier: this.getEffectiveTurnMultiplier(),
+    }
+  }
+
+  getPlayerFloor(player) {
+    return this.modeConfig.tierFloorEnabled ? (player.highestTierReached ?? 0) : 0
+  }
+
+  hasReachedWin(score) {
+    return this.modeConfig.allowOvershootWin
+      ? score >= this.targetScore
+      : score === this.targetScore
+  }
+
+  isBlockedByOvershoot(score) {
+    return !this.modeConfig.allowOvershootWin && score > this.targetScore
+  }
+
+  canGrantBonusPoints(player, amount) {
+    return this.modeConfig.allowOvershootWin || player.score + amount <= this.targetScore
+  }
+
+  grantBonusPoints(player, amount) {
+    if (!this.canGrantBonusPoints(player, amount)) return false
+    player.adjustScore(amount)
+    if (!this.winner && this.hasReachedWin(player.score)) {
+      this.winner = player
+    }
+    return true
+  }
+
+  updateTableMultiplier(player, actionEvents) {
+    if (!this.modeConfig.escalationEnabled) return
+    const steps = this.modeConfig.escalationSteps ?? []
+    let nextMultiplier = this.tableMultiplier
+    let reachedThreshold = null
+
+    for (const step of steps) {
+      if (player.score >= step.threshold && step.multiplier > nextMultiplier) {
+        nextMultiplier = step.multiplier
+        reachedThreshold = step.threshold
+      }
+    }
+
+    if (nextMultiplier > this.tableMultiplier) {
+      this.tableMultiplier = nextMultiplier
+      actionEvents.push({
+        type: 'escalation-changed',
+        player: player.name,
+        multiplier: nextMultiplier,
+        threshold: reachedThreshold,
+        soundId: 'tier-crossed',
+      })
+    }
   }
 
   setDiceMode(mode) {
@@ -149,8 +218,10 @@ export class Game {
       throw new Error('Aucune reprise disponible pour ce tour.')
     }
     if (
-      this.getCurrentPlayer().score + diceTurnScore(this.diceTurn, this.activeTurnModifiers) >
-      this.targetScore
+      this.isBlockedByOvershoot(
+        this.getCurrentPlayer().score +
+          diceTurnScore(this.diceTurn, this.getEffectiveTurnModifiers())
+      )
     ) {
       throw new Error('La cible est dépassée : confirmez l’échec.')
     }
@@ -171,8 +242,10 @@ export class Game {
     if (this.diceTurn.phase === 'bust')
       return this.recordBust({ accumulatedPoints: this.diceTurn.lost })
     if (
-      this.getCurrentPlayer().score + diceTurnScore(this.diceTurn, this.activeTurnModifiers) >
-      this.targetScore
+      this.isBlockedByOvershoot(
+        this.getCurrentPlayer().score +
+          diceTurnScore(this.diceTurn, this.getEffectiveTurnModifiers())
+      )
     ) {
       return this.recordBust()
     }
@@ -180,7 +253,7 @@ export class Game {
       this.diceTurn,
       this.getCurrentPlayer(),
       this.openingScore,
-      this.activeTurnModifiers
+      this.getEffectiveTurnModifiers()
     )
     if (reason) throw new Error(reason)
     return this.recordTurn(this.diceTurn.total, turnOptions)
@@ -200,8 +273,9 @@ export class Game {
     if (this.diceMode !== 'virtual') return null
     const turn = this.diceTurn
     if (
-      this.getCurrentPlayer().score + diceTurnScore(turn, this.activeTurnModifiers) >
-      this.targetScore
+      this.isBlockedByOvershoot(
+        this.getCurrentPlayer().score + diceTurnScore(turn, this.getEffectiveTurnModifiers())
+      )
     ) {
       throw new Error('La cible est dépassée : confirmez l’échec.')
     }
@@ -365,7 +439,9 @@ export class Game {
       this.lastPlayedCardId = cardId
     }
 
-    if (player.score === this.targetScore) {
+    this.updateTableMultiplier(player, actionEvents)
+
+    if (this.hasReachedWin(player.score)) {
       this.winner = player
     }
 
@@ -406,7 +482,9 @@ export class Game {
         const challenger = this.players[duel.challengerIndex]
         const target = this.players[duel.targetIndex]
         if (duel.challengerScore > duel.targetScore) {
-          challenger.adjustScore(1000)
+          if (this.grantBonusPoints(challenger, 1000)) {
+            this.updateTableMultiplier(challenger, actionEvents)
+          }
           target.adjustScore(-1000)
           actionEvents.push({
             type: 'duel-resolved',
@@ -414,7 +492,9 @@ export class Game {
             loser: target.name,
           })
         } else if (duel.targetScore > duel.challengerScore) {
-          target.adjustScore(1000)
+          if (this.grantBonusPoints(target, 1000)) {
+            this.updateTableMultiplier(target, actionEvents)
+          }
           challenger.adjustScore(-1000)
           actionEvents.push({
             type: 'duel-resolved',
@@ -457,7 +537,7 @@ export class Game {
     const from = player.score
     const checkpointsBefore = [...player.checkpointHistory]
 
-    player.dropMultipleCheckpoints(dropCount)
+    player.dropMultipleCheckpoints(dropCount, { floor: this.getPlayerFloor(player) })
     const to = player.score
 
     if (from !== to) {
@@ -618,7 +698,7 @@ export class Game {
         this.diceTurn,
         this.getCurrentPlayer(),
         this.openingScore,
-        this.activeTurnModifiers
+        this.getEffectiveTurnModifiers()
       )
       if (reason) throw new Error(reason)
       if (turnScore !== this.diceTurn.total) throw new Error('Validez le cumul calculé des dés.')
@@ -709,13 +789,15 @@ export class Game {
       throw new Error('Cannot stop on a non-multiple of 100')
     }
 
-    const effectiveScore = this.turnRules.computeScore(turnScore, this.activeTurnModifiers)
+    const effectiveModifiers = this.getEffectiveTurnModifiers()
+    const turnMultiplier = this.getEffectiveTurnMultiplier(player)
+    const effectiveScore = this.turnRules.computeScore(turnScore, effectiveModifiers)
 
     if (!player.hasOpened && effectiveScore < this.openingScore) {
       throw new Error(`Cannot open below ${this.openingScore} points`)
     }
 
-    if (player.score + effectiveScore > this.targetScore) {
+    if (this.isBlockedByOvershoot(player.score + effectiveScore)) {
       throw new Error(`Cannot overshoot ${this.targetScore} points`)
     }
 
@@ -750,14 +832,16 @@ export class Game {
       player.score < this.targetScore
     ) {
       const collector = this.players[this.activeTaxCollector.collectorIndex]
-      player.adjustScore(-200)
-      collector.adjustScore(200)
-      actionEvents.push({
-        type: 'tax-paid',
-        from: player.name,
-        to: collector.name,
-        amount: 200,
-      })
+      if (this.grantBonusPoints(collector, 200)) {
+        player.adjustScore(-200)
+        this.updateTableMultiplier(collector, actionEvents)
+        actionEvents.push({
+          type: 'tax-paid',
+          from: player.name,
+          to: collector.name,
+          amount: 200,
+        })
+      }
     }
 
     if (this.bombState?.holderIndex === currentPlayerIndex && effectiveScore >= 1000) {
@@ -822,9 +906,7 @@ export class Game {
             break
           }
           case 'ascending':
-            if (player.score + 1000 <= this.targetScore) {
-              player.adjustScore(1000)
-            }
+            this.grantBonusPoints(player, 1000)
             break
           case 'exact-tier':
             this.giveCardToPlayer(currentPlayerIndex, 'bouclier', actionEvents, 'magic-number')
@@ -865,6 +947,7 @@ export class Game {
       truce: isTreve,
       directDropCount,
       cascadeDropCount,
+      tierFloorEnabled: Boolean(this.modeConfig.tierFloorEnabled),
     })
 
     for (const collision of collisions) {
@@ -878,9 +961,8 @@ export class Game {
       if (
         player.status.vampire &&
         collision.attackerIndex === currentPlayerIndex &&
-        player.score + 500 <= this.targetScore
+        this.grantBonusPoints(player, 500)
       ) {
-        player.adjustScore(500)
         actionEvents.push({
           type: 'vampire-drain',
           player: player.name,
@@ -941,11 +1023,17 @@ export class Game {
       })
       if (this.modeConfig.redZoneSabotageEnabled) {
         const sabotageCards = ['malediction', 'gel', 'bombe']
-        for (const [idx] of this.players.entries()) {
-          if (idx !== currentPlayerIndex) {
-            const cardId = sabotageCards[idx % sabotageCards.length]
-            this.giveCardToPlayer(idx, cardId, actionEvents, 'red-zone-sabotage')
-          }
+        const opponents = this.players
+          .map((candidate, idx) => ({ idx, score: candidate.score }))
+          .filter((entry) => entry.idx !== currentPlayerIndex)
+        const maxRecipients = this.modeConfig.redZoneSabotageMaxRecipients
+        const recipients =
+          typeof maxRecipients === 'number'
+            ? [...opponents].sort((a, b) => b.score - a.score).slice(0, maxRecipients)
+            : opponents
+        for (const { idx } of recipients) {
+          const cardId = sabotageCards[idx % sabotageCards.length]
+          this.giveCardToPlayer(idx, cardId, actionEvents, 'red-zone-sabotage')
         }
       }
     }
@@ -990,11 +1078,13 @@ export class Game {
       }
     }
 
+    this.updateTableMultiplier(player, actionEvents)
+
     this.activeTurnModifiers = this.createDefaultTurnModifiers()
     this.lastTurnWasBust = false
     this.diceBustCarry = null
 
-    if (player.score === this.targetScore) {
+    if (this.hasReachedWin(player.score)) {
       this.winner = player
     }
 
@@ -1004,7 +1094,7 @@ export class Game {
       eventsAdded: actionEvents.length,
     })
 
-    this.diceCarry = assuranceSave ? null : this.createDiceCarry(effectiveScore)
+    this.diceCarry = assuranceSave ? null : this.createDiceCarry(effectiveScore / turnMultiplier)
     this.advanceTurn()
 
     return actionEvents
@@ -1013,9 +1103,10 @@ export class Game {
   recordBust(bustOptions = {}) {
     if (this.winner) throw new Error('Game is already over')
     if (this.diceMode === 'virtual' && this.diceTurn.phase !== 'bust') {
-      const overshoots =
-        this.getCurrentPlayer().score + diceTurnScore(this.diceTurn, this.activeTurnModifiers) >
-        this.targetScore
+      const overshoots = this.isBlockedByOvershoot(
+        this.getCurrentPlayer().score +
+          diceTurnScore(this.diceTurn, this.getEffectiveTurnModifiers())
+      )
       const ruleFailure =
         (this.activeTurnModifiers.contratTarget !== null &&
           this.diceTurn.total !== this.activeTurnModifiers.contratTarget) ||
@@ -1034,7 +1125,7 @@ export class Game {
       const accumulated =
         this.diceMode === 'virtual' ? this.diceTurn.lost : bustOptions.accumulatedPoints
       const savedScore = Math.floor(accumulated / 200) * 100
-      const effective = this.turnRules.computeScore(savedScore, this.activeTurnModifiers)
+      const effective = this.turnRules.computeScore(savedScore, this.getEffectiveTurnModifiers())
       if (this.diceMode !== 'virtual') {
         this.activeTurnModifiers.assurance = false
         return this.recordTurn(savedScore)
@@ -1043,7 +1134,7 @@ export class Game {
         this.diceTurn.phase === 'bust' &&
         savedScore > 0 &&
         (this.getCurrentPlayer().hasOpened || effective >= this.openingScore) &&
-        this.getCurrentPlayer().score + effective <= this.targetScore &&
+        !this.isBlockedByOvershoot(this.getCurrentPlayer().score + effective) &&
         (this.activeTurnModifiers.contratTarget === null ||
           savedScore === this.activeTurnModifiers.contratTarget) &&
         (!this.activeTurnModifiers.toutOuRien || savedScore >= 1000) &&
@@ -1069,13 +1160,15 @@ export class Game {
     for (const bet of this.activeBets) {
       if (bet.targetIndex === currentPlayerIndex) {
         const better = this.players[bet.betterIndex]
-        better.adjustScore(1000)
-        actionEvents.push({
-          type: 'bet-won',
-          player: better.name,
-          target: player.name,
-          amount: 1000,
-        })
+        if (this.grantBonusPoints(better, 1000)) {
+          this.updateTableMultiplier(better, actionEvents)
+          actionEvents.push({
+            type: 'bet-won',
+            player: better.name,
+            target: player.name,
+            amount: 1000,
+          })
+        }
       }
     }
     this.activeBets = this.activeBets.filter((bet) => bet.targetIndex !== currentPlayerIndex)
@@ -1086,7 +1179,7 @@ export class Game {
     const checkpointsBefore = [...player.checkpointHistory]
     const extraPenalty = this.activeTurnModifiers.toutOuRien ? 1 : (bustOptions.extraPenalty ?? 0)
     player.status.cursed = false
-    const failureResult = player.failTurn({ extraPenalty })
+    const failureResult = player.failTurn({ extraPenalty, floor: this.getPlayerFloor(player) })
 
     if (failureResult.checkpointDrop) {
       actionEvents.push({
@@ -1201,7 +1294,7 @@ export class Game {
           const holder = this.players[holderIndex]
           const from = holder.score
           const checkpointsBefore = [...holder.checkpointHistory]
-          holder.dropMultipleCheckpoints(1)
+          holder.dropMultipleCheckpoints(1, { floor: this.getPlayerFloor(holder) })
           const to = holder.score
           this.events.push({
             type: 'bomb-exploded',
@@ -1227,11 +1320,12 @@ export class Game {
         }
       }
 
+      const periodicInterval = this.modeConfig.periodicTableEventInterval ?? 10
       if (
         this.modeConfig.tableEventsEnabled &&
         this.modeConfig.periodicTableEventsEnabled &&
         this.tableRoundCount > 0 &&
-        this.tableRoundCount % 10 === 0 &&
+        this.tableRoundCount % periodicInterval === 0 &&
         !this.activeTableEvent
       ) {
         this.triggerRandomTableEvent(this.events)
@@ -1338,6 +1432,7 @@ export class Game {
     this.turnDirection = restored.turnDirection
     this.turnsPlayedInRound = restored.turnsPlayedInRound
     this.tableRoundCount = restored.tableRoundCount
+    this.tableMultiplier = restored.tableMultiplier
     this.firstBloodAwarded = restored.firstBloodAwarded
     this.coupDeclatAwarded = restored.coupDeclatAwarded
     this.lastPlayedCardId = restored.lastPlayedCardId

@@ -60,6 +60,7 @@ export const REVEALABLE_EVENT_TYPES = [
   'red-zone',
   'bomb-exploded',
   'pandora-curse',
+  'escalation-changed',
 ]
 
 export const buildRevealQueue = (actionEvents) => {
@@ -316,6 +317,8 @@ export const App = () => {
         mode: 'cent-mille',
         redZoneEnabled: Boolean(snapshot.redZoneEnabled),
         shopEnabled: Boolean(snapshot.shopEnabled),
+        escalationEnabled: Boolean(snapshot.escalationEnabled),
+        allowOvershootWin: Boolean(snapshot.allowOvershootWin),
       })
     } else if (mode === 'dix-mille-bonus') {
       handleStart(replayPlayers, { mode: 'dix-mille-bonus' })
@@ -503,6 +506,9 @@ export const App = () => {
           bombState={snapshot?.bombState ?? null}
           redZoneEnabled={Boolean(snapshot?.redZoneEnabled)}
           redZoneThreshold={snapshot?.redZoneThreshold ?? defaultRedZoneThreshold}
+          escalationEnabled={Boolean(snapshot?.escalationEnabled)}
+          allowOvershootWin={Boolean(snapshot?.allowOvershootWin)}
+          tableMultiplier={snapshot?.tableMultiplier ?? 1}
           activeTurnModifiers={snapshot?.activeTurnModifiers ?? {}}
           lastTurnWasBust={Boolean(snapshot?.lastTurnWasBust)}
           lastPlayedCardId={snapshot?.lastPlayedCardId ?? null}
@@ -562,6 +568,8 @@ export const App = () => {
         isOpen={isRulesOpen}
         onClose={() => setIsRulesOpen(false)}
         mode={hasGame ? mode : 'quick-10k'}
+        escalationEnabled={Boolean(snapshot?.escalationEnabled)}
+        allowOvershootWin={Boolean(snapshot?.allowOvershootWin)}
       />
       <EventLogModal
         isOpen={isLogOpen}

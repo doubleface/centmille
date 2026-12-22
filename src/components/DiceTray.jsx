@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { diceStopReason, diceToRoll, diceTurnScore, newDiceTurn } from '../game/DiceTurn.js'
+import { getEffectiveTableMultiplier } from '../game/GameMode.js'
 
 const PIP_POSITIONS = {
   1: [[20, 20]],
@@ -42,6 +43,8 @@ export const DiceTray = ({
   openingScore,
   targetScore,
   activeTurnModifiers = {},
+  tableMultiplier = 1,
+  allowOvershootWin = false,
   onRoll,
   onFinish,
   isLocked,
@@ -51,7 +54,17 @@ export const DiceTray = ({
   currentPlayerIndex = 0,
 }) => {
   const [selectedBombTarget, setSelectedBombTarget] = useState(null)
-  const effectiveScore = diceTurnScore(turn, activeTurnModifiers)
+  const effectiveTableMultiplier = getEffectiveTableMultiplier(
+    player.score,
+    targetScore,
+    tableMultiplier,
+    allowOvershootWin
+  )
+  const effectiveModifiers = {
+    ...activeTurnModifiers,
+    tableMultiplier: effectiveTableMultiplier,
+  }
+  const effectiveScore = diceTurnScore(turn, effectiveModifiers)
   const isContratFailure =
     turn.phase === 'playing' &&
     activeTurnModifiers.contratTarget != null &&
@@ -67,7 +80,12 @@ export const DiceTray = ({
       : isCursedFailure
         ? 'Malédiction : il faut au moins 500 points, sinon ce tour compte comme un échec.'
         : null
-  const overshoots = player.score + effectiveScore > targetScore
+  const overshoots = !allowOvershootWin && player.score + effectiveScore > targetScore
+  const reachesOvershootWin =
+    allowOvershootWin &&
+    turn.phase === 'playing' &&
+    !cardFailure &&
+    player.score + effectiveScore >= targetScore
 
   const targetCandidates = players
     .map((candidate, index) => ({
@@ -102,7 +120,7 @@ export const DiceTray = ({
   const full = turn.dice.every((die) => die.kept)
   const bust = turn.phase === 'bust'
   const result = turn.lastResult
-  const reason = diceStopReason(turn, player, openingScore, activeTurnModifiers)
+  const reason = diceStopReason(turn, player, openingScore, effectiveModifiers)
   const lastRollIndices = Array.isArray(turn.lastRollIndices) ? turn.lastRollIndices : []
   const finishButtonLabel = !cardFailure
     ? 'Arrêter et marquer'
@@ -194,6 +212,9 @@ export const DiceTray = ({
             Cible de {targetScore} dépassée : relance impossible. Confirmez l’échec pour passer au
             joueur suivant.
           </p>
+        ) : null}
+        {reachesOvershootWin && !reason ? (
+          <p>🏆 Victoire atteinte ({player.score + effectiveScore} pts) : arrêtez pour gagner !</p>
         ) : null}
         {!bust && !overshoots && reason ? (
           <p id="dice-stop-reason" className="dice-tray__hint">
