@@ -8,6 +8,10 @@ export const PlayerColumn = ({
   isCurrentPlayer = false,
   isCollisionTarget = false,
   shouldAutoScroll = false,
+  score = null,
+  targetScore = null,
+  tiers = [],
+  redZoneThreshold = null,
 }) => {
   const className =
     `player-column ${isCurrentPlayer ? 'player-column--current' : ''} ${isCollisionTarget ? 'player-column--collision-target' : ''}`.trim()
@@ -21,6 +25,12 @@ export const PlayerColumn = ({
     const target = column.offsetLeft - (scroller.clientWidth - column.offsetWidth) / 2
     scroller.scrollTo({ left: target, behavior: 'smooth' })
   }, [shouldAutoScroll])
+
+  const showProgress =
+    typeof score === 'number' && typeof targetScore === 'number' && targetScore > 0
+  const progressPct = showProgress ? Math.min(100, Math.max(0, (score / targetScore) * 100)) : 0
+  const remaining = showProgress ? Math.max(0, targetScore - score) : 0
+  const nextTier = showProgress ? tiers.find((tier) => tier > score) : null
 
   return (
     <article ref={articleRef} className={className}>
@@ -49,6 +59,32 @@ export const PlayerColumn = ({
           </span>
         ) : null}
       </h2>
+      {showProgress ? (
+        <div className="player-column__progress" data-testid={`progress-${name}`}>
+          <div className="player-column__bar">
+            <div className="player-column__bar-fill" style={{ width: `${progressPct}%` }} />
+            {tiers.map((tier) => (
+              <span
+                key={`tier-${tier}`}
+                className="player-column__bar-tick"
+                style={{ left: `${(tier / targetScore) * 100}%` }}
+                title={`Palier ${tier.toLocaleString('fr-FR')}`}
+              />
+            ))}
+            {redZoneThreshold && redZoneThreshold < targetScore ? (
+              <span
+                className="player-column__bar-tick player-column__bar-tick--red-zone"
+                style={{ left: `${(redZoneThreshold / targetScore) * 100}%` }}
+                title={`Zone rouge ${redZoneThreshold.toLocaleString('fr-FR')}`}
+              />
+            ) : null}
+          </div>
+          <span className="player-column__progress-text">
+            {remaining === 0 ? '🏆 Objectif atteint' : `Reste ${remaining.toLocaleString('fr-FR')}`}
+            {nextTier ? ` · Palier ${nextTier / 1000}k` : ''}
+          </span>
+        </div>
+      ) : null}
     </article>
   )
 }

@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { EventLogModal } from './components/EventLogModal.jsx'
 import { GameScreen } from './components/GameScreen.jsx'
 import { GrimoireModal } from './components/GrimoireModal.jsx'
 import { RevealModal } from './components/RevealModal.jsx'
+import { RulesModal } from './components/RulesModal.jsx'
 import { SetupScreen } from './components/SetupScreen.jsx'
 import { WinnerBanner } from './components/WinnerBanner.jsx'
 import { CARDS } from './game/cardsCatalog.js'
+import { formatGameError } from './game/errorMessages.js'
+import { buildFeedEntries } from './game/eventFeed.js'
 import { resolveGameMode } from './game/GameMode.js'
 import { useGame } from './hooks/useGame.js'
 import soundPlayer, { playSound } from './sound/soundPlayer.js'
@@ -190,6 +194,9 @@ export const App = () => {
   const [collisionReviewIndex, setCollisionReviewIndex] = useState(0)
   const [revealQueue, setRevealQueue] = useState([])
   const [isGrimoireOpen, setIsGrimoireOpen] = useState(false)
+  const [isRulesOpen, setIsRulesOpen] = useState(false)
+  const [isLogOpen, setIsLogOpen] = useState(false)
+  const [recentFeed, setRecentFeed] = useState([])
   const [isMuted, setIsMuted] = useState(() => soundPlayer.isMuted())
   const [preloadStatus, setPreloadStatus] = useState(() => ({
     loaded: 0,
@@ -205,17 +212,27 @@ export const App = () => {
 
   const {
     snapshot,
+    grimoireIds,
     startGame,
     recordTurn,
     recordBust,
     undoLastEvent,
     resetGame,
+    resetGrimoire,
     playCard,
     resolvePendingInteraction,
     setDiceMode,
     rollDice,
     finishDiceTurn,
   } = useGame()
+
+  const displayedDiscoveredIds = useMemo(
+    () =>
+      Array.isArray(grimoireIds)
+        ? [...new Set([...grimoireIds, ...(snapshot?.discoveredIds ?? [])])]
+        : (snapshot?.discoveredIds ?? []),
+    [grimoireIds, snapshot?.discoveredIds]
+  )
 
   const players = snapshot ? snapshot.players.map((player) => player.name) : []
   const hasGame = players.length >= 2
@@ -248,6 +265,9 @@ export const App = () => {
       setCollisionReviewIndex(0)
     }
 
+    const feedEntries = buildFeedEntries(actionEvents)
+    setRecentFeed(feedEntries)
+
     const revealEvents = buildRevealQueue(actionEvents)
     if (revealEvents.length > 0) {
       if (revealQueue.length === 0) {
@@ -268,7 +288,27 @@ export const App = () => {
     } else {
       startGame(playerNames)
     }
+    setCollisionReviewQueue([])
+    setCollisionReviewIndex(0)
+    setRevealQueue([])
+    setRecentFeed([])
     setErrorMessage(null)
+  }
+
+  const handleReplay = () => {
+    if (!snapshot) return
+    const replayPlayers = snapshot.players.map((player) => player.name)
+    if (mode === 'cent-mille') {
+      handleStart(replayPlayers, {
+        mode: 'cent-mille',
+        redZoneEnabled: Boolean(snapshot.redZoneEnabled),
+        shopEnabled: Boolean(snapshot.shopEnabled),
+      })
+    } else if (mode === 'dix-mille-bonus') {
+      handleStart(replayPlayers, { mode: 'dix-mille-bonus' })
+    } else {
+      handleStart(replayPlayers)
+    }
   }
 
   const handleRecordTurn = (turnScore, turnOptions) => {
@@ -278,7 +318,7 @@ export const App = () => {
       processActionEvents(actionEvents)
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -289,7 +329,7 @@ export const App = () => {
       processActionEvents(actionEvents, { queueCollisions: false })
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -300,7 +340,7 @@ export const App = () => {
       processActionEvents(actionEvents)
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -311,7 +351,7 @@ export const App = () => {
       processActionEvents(actionEvents)
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -328,7 +368,7 @@ export const App = () => {
       processActionEvents(actionEvents)
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -341,9 +381,10 @@ export const App = () => {
     try {
       if (collisionReviewQueue.length > 0) return
       undoLastEvent()
+      setRecentFeed([])
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -353,10 +394,13 @@ export const App = () => {
       setCollisionReviewQueue([])
       setCollisionReviewIndex(0)
       setRevealQueue([])
+      setRecentFeed([])
       setIsGrimoireOpen(false)
+      setIsRulesOpen(false)
+      setIsLogOpen(false)
       setErrorMessage(null)
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(formatGameError(error.message))
     }
   }
 
@@ -394,7 +438,12 @@ export const App = () => {
   return (
     <main>
       {!hasGame ? (
-        <SetupScreen onStart={handleStart} preloadStatus={preloadStatus} />
+        <SetupScreen
+          onStart={handleStart}
+          preloadStatus={preloadStatus}
+          onOpenGrimoire={() => setIsGrimoireOpen(true)}
+          onOpenRules={() => setIsRulesOpen(true)}
+        />
       ) : (
         <GameScreen
           players={players}
@@ -409,6 +458,7 @@ export const App = () => {
           collisionReview={activeCollisionReview}
           onNextCollision={handleNextCollision}
           mode={mode}
+          modeConfig={modeConfig}
           playerStates={snapshot?.players ?? []}
           currentPlayerIndex={snapshot?.currentPlayerIndex ?? 0}
           activeTableEvent={snapshot?.activeTableEvent ?? null}
@@ -421,6 +471,10 @@ export const App = () => {
           lastPlayedCardId={snapshot?.lastPlayedCardId ?? null}
           onPlayCard={handlePlayCard}
           onOpenGrimoire={() => setIsGrimoireOpen(true)}
+          onOpenRules={() => setIsRulesOpen(true)}
+          onOpenLog={() => setIsLogOpen(true)}
+          recentFeed={recentFeed}
+          onDismissFeed={() => setRecentFeed([])}
           isMuted={isMuted}
           onToggleMute={handleToggleMute}
           diceMode={snapshot?.diceMode ?? 'physical'}
@@ -433,7 +487,12 @@ export const App = () => {
           onRollDice={(options) => handleDiceAction(() => rollDice(options))}
           onFinishDiceTurn={() => handleDiceAction(finishDiceTurn)}
           diceLocked={Boolean(
-            winner || revealQueue.length > 0 || snapshot?.pendingInteraction || isGrimoireOpen
+            winner ||
+              revealQueue.length > 0 ||
+              snapshot?.pendingInteraction ||
+              isGrimoireOpen ||
+              isRulesOpen ||
+              isLogOpen
           )}
         />
       )}
@@ -450,12 +509,29 @@ export const App = () => {
       />
       <GrimoireModal
         isOpen={isGrimoireOpen}
-        discoveredIds={snapshot?.discoveredIds ?? []}
+        discoveredIds={displayedDiscoveredIds}
         onClose={() => setIsGrimoireOpen(false)}
-        mode={mode}
-        modeConfig={modeConfig}
+        onResetGrimoire={resetGrimoire ?? null}
+        mode={hasGame ? mode : 'cent-mille'}
+        modeConfig={hasGame ? modeConfig : null}
       />
-      <WinnerBanner winner={winner} />
+      <RulesModal
+        isOpen={isRulesOpen}
+        onClose={() => setIsRulesOpen(false)}
+        mode={hasGame ? mode : 'quick-10k'}
+      />
+      <EventLogModal
+        isOpen={isLogOpen}
+        events={snapshot?.events ?? []}
+        onClose={() => setIsLogOpen(false)}
+      />
+      <WinnerBanner
+        winner={winner}
+        players={snapshot?.players ?? []}
+        events={snapshot?.events ?? []}
+        onReplay={hasGame ? handleReplay : null}
+        onNewGame={hasGame ? handleResetGame : null}
+      />
     </main>
   )
 }

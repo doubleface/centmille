@@ -12,6 +12,11 @@ describe('Game', () => {
     expect(() => new Game(['Alice', 'Bob'], { openingScore: -1 })).toThrow(
       'openingScore must be a non-negative integer'
     )
+
+    const seeded = new Game(['Alice', 'Bob'], {
+      discoveredIds: ['card:bouclier', 'card:bouclier', 'magic:jackpot'],
+    })
+    expect(seeded.discoveredIds).toEqual(['card:bouclier', 'magic:jackpot'])
   })
 
   it('forbids opening below openingScore', () => {

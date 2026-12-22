@@ -9,6 +9,8 @@ export const CornerMenu = ({
   onOpenGrimoire = null,
   isMuted = false,
   onToggleMute = null,
+  onOpenRules = null,
+  onOpenLog = null,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirmingReset, setIsConfirmingReset] = useState(false)
@@ -98,6 +100,38 @@ export const CornerMenu = ({
                 >
                   <span className="corner-menu__icon">📖</span>
                   Grimoire
+                </button>
+              ) : null}
+
+              {onOpenRules ? (
+                <button
+                  type="button"
+                  data-testid="menu-open-rules"
+                  className="corner-menu__item"
+                  role="menuitem"
+                  onClick={() => {
+                    onOpenRules()
+                    closeMenu()
+                  }}
+                >
+                  <span className="corner-menu__icon">📜</span>
+                  Règles &amp; barème
+                </button>
+              ) : null}
+
+              {onOpenLog ? (
+                <button
+                  type="button"
+                  data-testid="menu-open-log"
+                  className="corner-menu__item"
+                  role="menuitem"
+                  onClick={() => {
+                    onOpenLog()
+                    closeMenu()
+                  }}
+                >
+                  <span className="corner-menu__icon">🗒️</span>
+                  Journal
                 </button>
               ) : null}
 

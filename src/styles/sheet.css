@@ -1354,3 +1354,229 @@ body {
     display: none;
   }
 }
+
+/* ---------- Lot 2 : Toasts, saisie rapide, aperçu, progression, fin de partie ---------- */
+.event-feed-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: #eff6ff;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 10px 6px 12px 8px / 8px 12px 6px 10px;
+  color: var(--ink);
+  font-family: 'Caveat', cursive;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.event-feed-banner__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.event-feed-banner__close {
+  background: transparent;
+  border: 0;
+  color: var(--pencil);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  flex-shrink: 0;
+}
+
+.score-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.score-quick-btn {
+  font-family: 'Caveat', cursive;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.score-quick-btn:hover:not([disabled]) {
+  background: var(--highlight);
+  border-color: var(--ink);
+}
+
+.score-quick-btn--clear {
+  color: var(--ink-red);
+  border-color: var(--margin-line);
+}
+
+.score-quick-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.score-preview {
+  margin: 0;
+  font-family: 'Caveat', cursive;
+  font-size: 1.2rem;
+  color: var(--ink-soft);
+}
+
+.score-preview--warning {
+  color: var(--ink-red);
+  font-weight: 700;
+}
+
+.score-preview--success {
+  color: #166534;
+  font-weight: 700;
+}
+
+.player-column__progress {
+  padding: 0.2rem 0.65rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.player-column__bar {
+  position: relative;
+  height: 6px;
+  background: rgba(31, 58, 138, 0.12);
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.player-column__bar-fill {
+  height: 100%;
+  background: var(--ink-soft);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.player-column__bar-tick {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 10px;
+  background: var(--pencil);
+  transform: translateX(-1px);
+  opacity: 0.7;
+}
+
+.player-column__bar-tick--red-zone {
+  background: var(--ink-red);
+  opacity: 0.9;
+}
+
+.player-column__progress-text {
+  font-family: 'Caveat', cursive;
+  font-size: 0.95rem;
+  color: var(--pencil);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.winner-banner__headline {
+  margin: 0;
+}
+
+.winner-banner__podium {
+  list-style: none;
+  margin: 0.75rem auto 0;
+  padding: 0;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.winner-banner__rank {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 6px;
+  font-size: 1.25rem;
+}
+
+.winner-banner__stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem 0.85rem;
+  margin-top: 0.65rem;
+  font-size: 1.1rem;
+  color: var(--pencil);
+}
+
+.winner-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.setup-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.grimoire-modal__footer {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1.25rem;
+  border-top: 1.5px dashed var(--rule);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.rules-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-family: 'Caveat', cursive;
+  font-size: 1.2rem;
+  color: var(--pencil);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.event-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.event-log-list__item {
+  padding: 0.4rem 0.6rem;
+  background: #fff;
+  border: 1px dashed var(--rule);
+  border-radius: 8px;
+  font-family: 'Caveat', cursive;
+  font-size: 1.18rem;
+  color: var(--ink);
+}
+
+.event-log-list__empty {
+  margin: 0;
+  text-align: center;
+  font-family: 'Caveat', cursive;
+  font-size: 1.25rem;
+  color: var(--pencil);
+  font-style: italic;
+}

@@ -145,4 +145,25 @@ describe('CornerMenu', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText('Annuler le dernier tour')).toBeNull()
   })
+
+  it('renders Rules and Log options when callbacks are provided', () => {
+    const onOpenRules = vi.fn()
+    const onOpenLog = vi.fn()
+    render(
+      <CornerMenu
+        onUndo={vi.fn()}
+        onResetGame={vi.fn()}
+        onOpenRules={onOpenRules}
+        onOpenLog={onOpenLog}
+      />
+    )
+
+    fireEvent.click(screen.getByLabelText('Menu de la partie'))
+    fireEvent.click(screen.getByTestId('menu-open-rules'))
+    expect(onOpenRules).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByLabelText('Menu de la partie'))
+    fireEvent.click(screen.getByTestId('menu-open-log'))
+    expect(onOpenLog).toHaveBeenCalledTimes(1)
+  })
 })

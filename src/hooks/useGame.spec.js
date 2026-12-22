@@ -2,7 +2,7 @@
 
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { STORAGE_KEY } from '../storage/storage.js'
+import { GRIMOIRE_STORAGE_KEY, STORAGE_KEY } from '../storage/storage.js'
 import { useGame } from './useGame.js'
 
 afterEach(() => {
@@ -175,5 +175,47 @@ describe('useGame', () => {
 
     expect(result.current.snapshot).toBeNull()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('persists discovered grimoire IDs across games and resets them', () => {
+    const { result, unmount } = renderHook(() => useGame())
+
+    act(() => {
+      result.current.startGame(['Alice', 'Bob'], { mode: 'cent-mille' })
+    })
+    act(() => {
+      result.current.game.giveCardToPlayer(0, 'effaceur')
+      result.current.playCard('effaceur')
+    })
+
+    expect(result.current.grimoireIds).toContain('card:effaceur')
+    expect(window.localStorage.getItem(GRIMOIRE_STORAGE_KEY)).toContain('card:effaceur')
+
+    // Start a brand-new game: grimoire stays unlocked
+    act(() => {
+      result.current.resetGame()
+    })
+    act(() => {
+      result.current.startGame(['Charlie', 'Dana'], { mode: 'cent-mille' })
+    })
+    expect(result.current.snapshot?.discoveredIds).toContain('card:effaceur')
+
+    // Resetting grimoire clears storage and current game discovery list
+    act(() => {
+      result.current.resetGrimoire()
+    })
+    expect(result.current.grimoireIds).toEqual([])
+    expect(result.current.snapshot?.discoveredIds).toEqual([])
+    expect(window.localStorage.getItem(GRIMOIRE_STORAGE_KEY)).toBeNull()
+
+    // Restoring a game with discoveredIds hydrates grimoire
+    act(() => {
+      result.current.game.markDiscovered('card:bouclier')
+      result.current.recordTurn(500)
+    })
+    unmount()
+
+    const restored = renderHook(() => useGame())
+    expect(restored.result.current.grimoireIds).toContain('card:bouclier')
   })
 })

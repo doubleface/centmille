@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { loadLastPlayers, saveLastPlayers } from '../storage/storage.js'
 
 const MIN_PLAYERS = 2
 
@@ -7,12 +8,21 @@ export const isStandaloneApp = () =>
   window.navigator.standalone === true ||
   Boolean(window.matchMedia?.('(display-mode: standalone)').matches)
 
-export const SetupScreen = ({ onStart, preloadStatus = null }) => {
-  const nextPlayerIdRef = useRef(3)
-  const [players, setPlayers] = useState([
-    { id: 1, name: 'Joueur 1' },
-    { id: 2, name: 'Joueur 2' },
-  ])
+const buildInitialPlayers = () => {
+  const saved = loadLastPlayers()
+  const names = saved ?? ['Joueur 1', 'Joueur 2']
+  return names.map((name, index) => ({ id: index + 1, name }))
+}
+
+export const SetupScreen = ({
+  onStart,
+  preloadStatus = null,
+  onOpenGrimoire = null,
+  onOpenRules = null,
+  rng = Math.random,
+}) => {
+  const [players, setPlayers] = useState(buildInitialPlayers)
+  const nextPlayerIdRef = useRef(players.length + 1)
   const [mode, setMode] = useState('quick-10k')
   const [redZoneEnabled, setRedZoneEnabled] = useState(true)
   const [shopEnabled, setShopEnabled] = useState(true)
@@ -38,6 +48,17 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
     })
   }
 
+  const handleShufflePlayers = () => {
+    setPlayers((previous) => {
+      const shuffled = [...previous]
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rng() * (i + 1))
+        ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+      }
+      return shuffled
+    })
+  }
+
   const handleRemovePlayer = (index) => {
     setPlayers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))
   }
@@ -50,6 +71,7 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
   const handleSubmit = (event) => {
     event.preventDefault()
     if (canStart) {
+      saveLastPlayers(trimmedPlayers)
       if (mode === 'cent-mille') {
         onStart(trimmedPlayers, { mode: 'cent-mille', redZoneEnabled, shopEnabled })
       } else if (mode === 'dix-mille-bonus') {
@@ -153,11 +175,43 @@ export const SetupScreen = ({ onStart, preloadStatus = null }) => {
           <button type="button" className="btn btn--ghost" onClick={handleAddPlayer}>
             + Ajouter un joueur
           </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            data-testid="shuffle-players-btn"
+            onClick={handleShufflePlayers}
+          >
+            🎲 Mélanger l’ordre
+          </button>
           <button type="submit" className="btn btn--primary" disabled={!canStart}>
             Commencer la partie
           </button>
         </div>
       </form>
+      {onOpenGrimoire || onOpenRules ? (
+        <div className="setup-utilities">
+          {onOpenGrimoire ? (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              data-testid="setup-open-grimoire"
+              onClick={onOpenGrimoire}
+            >
+              📖 Grimoire
+            </button>
+          ) : null}
+          {onOpenRules ? (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              data-testid="setup-open-rules"
+              onClick={onOpenRules}
+            >
+              📜 Règles &amp; barème
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {preloadStatus && preloadStatus.total > 0 ? (
         <div
           className={`offline-status ${preloadStatus.done ? 'offline-status--done' : ''}`}

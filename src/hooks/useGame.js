@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Game } from '../game/Game.js'
-import { clearCurrentGame, loadCurrentGame, saveCurrentGame } from '../storage/storage.js'
+import {
+  clearCurrentGame,
+  clearGrimoireIds,
+  loadCurrentGame,
+  loadGrimoireIds,
+  mergeGrimoireIds,
+  saveCurrentGame,
+} from '../storage/storage.js'
 
 const restoreGameFromStorage = () => {
   const payload = loadCurrentGame()
@@ -16,7 +23,22 @@ const restoreGameFromStorage = () => {
 
 export const useGame = () => {
   const [game, setGame] = useState(() => restoreGameFromStorage())
+  const [grimoireIds, setGrimoireIds] = useState(() => {
+    const restored = restoreGameFromStorage()
+    return restored?.discoveredIds?.length
+      ? mergeGrimoireIds(restored.discoveredIds)
+      : loadGrimoireIds()
+  })
   const [revision, setRevision] = useState(0)
+
+  const syncGrimoire = (targetGame) => {
+    const nextIds = mergeGrimoireIds(targetGame.discoveredIds)
+    setGrimoireIds((prev) =>
+      prev.length === nextIds.length && prev.every((id, idx) => id === nextIds[idx])
+        ? prev
+        : nextIds
+    )
+  }
 
   const snapshot = useMemo(() => {
     if (!game) return null
@@ -25,9 +47,10 @@ export const useGame = () => {
   }, [game, revision])
 
   const startGame = (playerNames, options = {}) => {
-    const nextGame = new Game(playerNames, options)
+    const nextGame = new Game(playerNames, { ...options, discoveredIds: grimoireIds })
     saveCurrentGame(nextGame.getSnapshot())
     setGame(nextGame)
+    setRevision((value) => value + 1)
 
     return nextGame.getSnapshot()
   }
@@ -36,6 +59,7 @@ export const useGame = () => {
     if (!game) throw new Error('No active game')
 
     const actionEvents = game.recordTurn(turnScore, turnOptions)
+    syncGrimoire(game)
     saveCurrentGame(game.getSnapshot())
     setRevision((value) => value + 1)
 
@@ -46,6 +70,7 @@ export const useGame = () => {
     if (!game) throw new Error('No active game')
 
     const actionEvents = game.recordBust(bustOptions)
+    syncGrimoire(game)
     saveCurrentGame(game.getSnapshot())
     setRevision((value) => value + 1)
 
@@ -56,6 +81,7 @@ export const useGame = () => {
     if (!game) throw new Error('No active game')
 
     const actionEvents = game.playCard(cardId, payload)
+    syncGrimoire(game)
     saveCurrentGame(game.getSnapshot())
     setRevision((value) => value + 1)
 
@@ -66,6 +92,7 @@ export const useGame = () => {
     if (!game) throw new Error('No active game')
 
     const actionEvents = game.resolvePendingInteraction(choice)
+    syncGrimoire(game)
     saveCurrentGame(game.getSnapshot())
     setRevision((value) => value + 1)
 
@@ -101,9 +128,20 @@ export const useGame = () => {
   const finishDiceTurn = () => {
     if (!game) throw new Error('No active game')
     const actionEvents = game.finishDiceTurn()
+    syncGrimoire(game)
     saveCurrentGame(game.getSnapshot())
     setRevision((value) => value + 1)
     return actionEvents
+  }
+
+  const resetGrimoire = () => {
+    clearGrimoireIds()
+    setGrimoireIds([])
+    if (game) {
+      game.discoveredIds = []
+      saveCurrentGame(game.getSnapshot())
+      setRevision((value) => value + 1)
+    }
   }
 
   const resetGame = () => {
@@ -115,11 +153,13 @@ export const useGame = () => {
   return {
     game,
     snapshot,
+    grimoireIds,
     startGame,
     recordTurn,
     recordBust,
     undoLastEvent,
     resetGame,
+    resetGrimoire,
     playCard,
     resolvePendingInteraction,
     setDiceMode,

@@ -86,7 +86,9 @@ export class Game {
     this.activeTaxCollector = null
     this.bombState = null
     this.pendingInteractions = []
-    this.discoveredIds = []
+    this.discoveredIds = Array.isArray(options?.discoveredIds)
+      ? [...new Set(options.discoveredIds)]
+      : []
   }
 
   createDefaultTurnModifiers() {

@@ -1,4 +1,4 @@
-import { isBonusMode } from '../game/GameMode.js'
+import { isBonusMode, resolveGameMode } from '../game/GameMode.js'
 import { CornerMenu } from './CornerMenu.jsx'
 import { DiceTray } from './DiceTray.jsx'
 import { PlayerColumn } from './PlayerColumn.jsx'
@@ -17,6 +17,7 @@ export const GameScreen = ({
   collisionReview = null,
   onNextCollision = null,
   mode = 'quick-10k',
+  modeConfig = null,
   playerStates = [],
   currentPlayerIndex = 0,
   activeTableEvent = null,
@@ -29,6 +30,10 @@ export const GameScreen = ({
   lastPlayedCardId = null,
   onPlayCard = null,
   onOpenGrimoire = null,
+  onOpenRules = null,
+  onOpenLog = null,
+  recentFeed = [],
+  onDismissFeed = null,
   isMuted = false,
   onToggleMute = null,
   diceMode = 'physical',
@@ -43,6 +48,9 @@ export const GameScreen = ({
   canUndoDiceCard = false,
   winner = null,
 }) => {
+  const resolvedConfig = modeConfig ?? resolveGameMode({ mode })
+  const tiers = resolvedConfig.tiers ?? []
+
   return (
     <section className="sheet-screen">
       <h1 className="sheet-screen__title">Partie en cours</h1>
@@ -51,6 +59,33 @@ export const GameScreen = ({
         <div className="table-event-banner" data-testid="table-event-banner">
           {activeTableEvent.name} — {activeTableEvent.description} (
           {activeTableEvent.remainingTurns} tour(s) restants)
+        </div>
+      ) : null}
+
+      {recentFeed.length > 0 ? (
+        <div
+          className="event-feed-banner"
+          data-testid="event-feed-banner"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="event-feed-banner__items">
+            {recentFeed.map((message, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: transient feed messages can repeat
+              <span key={`${index}-${message}`}>{message}</span>
+            ))}
+          </div>
+          {onDismissFeed ? (
+            <button
+              type="button"
+              className="event-feed-banner__close"
+              data-testid="event-feed-dismiss"
+              aria-label="Fermer la notification"
+              onClick={onDismissFeed}
+            >
+              ✕
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -105,6 +140,10 @@ export const GameScreen = ({
               isCurrentPlayer={isCurrentPlayer}
               isCollisionTarget={isCollisionTarget}
               shouldAutoScroll={collisionReview ? isCollisionTarget : isCurrentPlayer}
+              score={typeof pState?.score === 'number' ? pState.score : null}
+              targetScore={targetScore}
+              tiers={tiers}
+              redZoneThreshold={redZoneEnabled ? redZoneThreshold : null}
             />
           )
         })}
@@ -184,6 +223,9 @@ export const GameScreen = ({
           currentPlayerIndex={currentPlayerIndex}
           openingScore={openingScore}
           activeTurnModifiers={activeTurnModifiers}
+          targetScore={targetScore}
+          tiers={tiers}
+          truceActive={activeTableEvent?.id === 'treve'}
         />
       )}
 
@@ -222,6 +264,8 @@ export const GameScreen = ({
         onResetGame={onResetGame}
         hasGrimoire={isBonusMode(mode)}
         onOpenGrimoire={onOpenGrimoire}
+        onOpenRules={onOpenRules}
+        onOpenLog={onOpenLog}
         isMuted={isMuted}
         onToggleMute={onToggleMute}
       />

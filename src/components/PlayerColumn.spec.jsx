@@ -61,4 +61,33 @@ describe('PlayerColumn', () => {
     expect(scrollToMock).toHaveBeenCalled()
     document.body.removeChild(parent)
   })
+
+  it('renders progress bar with tier ticks, red zone tick and remaining points', () => {
+    const { rerender } = render(
+      <PlayerColumn
+        name="Alice"
+        rows={[{ label: '2500' }]}
+        score={2500}
+        targetScore={10000}
+        tiers={[5000]}
+        redZoneThreshold={9000}
+      />
+    )
+
+    const progress = screen.getByTestId('progress-Alice')
+    expect(progress.textContent).toContain('Reste')
+    expect(progress.textContent).toContain('Palier 5k')
+
+    rerender(
+      <PlayerColumn
+        name="Alice"
+        rows={[{ label: '10000' }]}
+        score={10000}
+        targetScore={10000}
+        tiers={[5000]}
+        redZoneThreshold={9000}
+      />
+    )
+    expect(screen.getByTestId('progress-Alice').textContent).toContain('Objectif atteint')
+  })
 })

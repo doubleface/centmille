@@ -14,14 +14,14 @@ Liste issue de la revue complète du dépôt, découpée en 3 lots.
 
 ## Lot 2 — Gameplay & UX de table
 
-- [ ] **Journal / toasts d'événements silencieux** : feedback visuel pour `tax-paid`, `bet-won`, `duel-resolved`, `pickpocket`, `teleporteur`, `troc`, `vampire-drain`, `bomb-passed`, `turn-skipped-frozen`.
-- [ ] **Aperçu du score effectif (dés physiques)** : afficher en direct le score après modificateurs (`Arrondi`, `Doubleur`, `Tout ou Rien`, `Contrat`) et signaler collision, palier ou victoire exacte.
-- [ ] **Raccourcis de saisie mobile** : boutons rapides (`+50`, `+100`, `+500`, `+1000`) dans `ScoreInput`.
-- [ ] **Indicateur de progression par joueur** : reste à marquer et repères de paliers (5k / 20k / 40k / 60k / 80k / Zone rouge) par colonne.
-- [ ] **Écran de fin de partie** : podium final, statistiques tirées de `snapshot.events`, boutons « Rejouer (mêmes joueurs) » et « Nouvelle partie ».
-- [ ] **Grimoire persistant entre les parties** : sauvegarder `discoveredIds` dans une clé `localStorage` dédiée et permettre d'ouvrir le Grimoire dès l'écran d'accueil.
-- [ ] **Confort sur `SetupScreen`** : mémoriser le dernier groupe de joueurs, bouton « Tirer au sort l'ordre », et aide-mémoire des règles / barème des dés.
-- [ ] **Erreurs métier en français** : traduire les messages `throw new Error(...)` de `Game.js` affichés dans l'interface francophone (en adaptant les tests correspondants).
+- [x] **Journal / toasts d'événements silencieux** : feedback visuel pour `tax-paid`, `bet-won`, `duel-resolved`, `pickpocket`, `teleporteur`, `troc`, `vampire-drain`, `bomb-passed`, `turn-skipped-frozen`.
+- [x] **Aperçu du score effectif (dés physiques)** : afficher en direct le score après modificateurs (`Arrondi`, `Doubleur`, `Tout ou Rien`, `Contrat`) et signaler collision, palier ou victoire exacte.
+- [x] **Raccourcis de saisie mobile** : boutons rapides (`+50`, `+100`, `+500`, `+1000`) dans `ScoreInput`.
+- [x] **Indicateur de progression par joueur** : reste à marquer et repères de paliers (5k / 20k / 40k / 60k / 80k / Zone rouge) par colonne.
+- [x] **Écran de fin de partie** : podium final, statistiques tirées de `snapshot.events`, boutons « Rejouer (mêmes joueurs) » et « Nouvelle partie ».
+- [x] **Grimoire persistant entre les parties** : sauvegarder `discoveredIds` dans une clé `localStorage` dédiée et permettre d'ouvrir le Grimoire dès l'écran d'accueil.
+- [x] **Confort sur `SetupScreen`** : mémoriser le dernier groupe de joueurs, bouton « Tirer au sort l'ordre », et aide-mémoire des règles / barème des dés.
+- [x] **Erreurs métier en français** : traduire les messages `throw new Error(...)` de `Game.js` affichés dans l'interface francophone (en adaptant les tests correspondants).
 
 ## Lot 3 — Dés virtuels, PWA & fond technique
 

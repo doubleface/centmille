@@ -203,4 +203,97 @@ describe('ScoreInput', () => {
     fireEvent.click(screen.getByText('Valider'))
     expect(onValidate).toHaveBeenCalledWith(300)
   })
+
+  it('adds quick shortcut values and clears score', () => {
+    const onValidate = vi.fn()
+
+    render(
+      <ScoreInput
+        currentPlayer={{ name: 'Alice', hasOpened: true, score: 0 }}
+        onValidate={onValidate}
+        onBust={vi.fn()}
+      />
+    )
+
+    const input = screen.getByLabelText('Score du tour')
+    fireEvent.click(screen.getByText('+500'))
+    expect(input.value).toBe('500')
+    fireEvent.click(screen.getByText('+100'))
+    fireEvent.click(screen.getByText('+50'))
+    expect(input.value).toBe('650')
+    fireEvent.click(screen.getByText('+1000'))
+    expect(input.value).toBe('1650')
+
+    fireEvent.click(screen.getByLabelText('Effacer le score'))
+    expect(input.value).toBe('')
+  })
+
+  it('shows live effective score preview with collision, tier, exact win and warning states', () => {
+    const players = [
+      { name: 'Alice', score: 9000, hasOpened: true, highestTierReached: 0 },
+      { name: 'Bob', score: 9600, hasOpened: true, status: {} },
+    ]
+
+    const { rerender } = render(
+      <ScoreInput
+        currentPlayer={players[0]}
+        players={players}
+        currentPlayerIndex={0}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+        targetScore={10000}
+        tiers={[9500]}
+        activeTurnModifiers={{ doubleur: true }}
+      />
+    )
+
+    const input = screen.getByLabelText('Score du tour')
+    fireEvent.change(input, { target: { value: '300' } })
+    const preview = screen.getByTestId('score-preview')
+    expect(preview.textContent).toContain('300 → 600 pts')
+    expect(preview.textContent).toContain('Collision avec Bob')
+    expect(preview.textContent).toContain('Palier')
+
+    fireEvent.change(input, { target: { value: '500' } })
+    expect(screen.getByTestId('score-preview').textContent).toContain('Victoire exacte')
+
+    fireEvent.change(input, { target: { value: '600' } })
+    expect(screen.getByTestId('score-preview').textContent).toContain('Dépassement')
+
+    rerender(
+      <ScoreInput
+        currentPlayer={players[0]}
+        players={players}
+        currentPlayerIndex={0}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+        activeTurnModifiers={{ contratTarget: 800 }}
+      />
+    )
+    expect(screen.getByTestId('score-preview').textContent).toContain('Contrat manqué')
+
+    rerender(
+      <ScoreInput
+        currentPlayer={players[0]}
+        players={players}
+        currentPlayerIndex={0}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+        activeTurnModifiers={{ toutOuRien: true }}
+      />
+    )
+    expect(screen.getByTestId('score-preview').textContent).toContain('Tout ou Rien manqué')
+
+    rerender(
+      <ScoreInput
+        currentPlayer={{ ...players[0], status: { cursed: true } }}
+        players={players}
+        currentPlayerIndex={0}
+        onValidate={vi.fn()}
+        onBust={vi.fn()}
+      />
+    )
+    fireEvent.change(input, { target: { value: '400' } })
+    expect(screen.getByTestId('score-preview').textContent).toContain('Malédiction')
+  })
 })

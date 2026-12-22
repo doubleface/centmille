@@ -124,4 +124,24 @@ describe('GrimoireModal', () => {
     expect(screen.getByText(/vole 500 points au joueur actuellement en tête/i)).toBeTruthy()
     expect(screen.queryByText(/vole 1 000 points/i)).toBeNull()
   })
+
+  it('supports resetting the grimoire with confirmation and cancel', () => {
+    const onResetGrimoire = vi.fn()
+    render(
+      <GrimoireModal
+        isOpen={true}
+        discoveredIds={['card:bouclier']}
+        onClose={vi.fn()}
+        onResetGrimoire={onResetGrimoire}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('grimoire-reset'))
+    fireEvent.click(screen.getByTestId('grimoire-reset-cancel'))
+    expect(onResetGrimoire).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('grimoire-reset'))
+    fireEvent.click(screen.getByTestId('grimoire-reset-confirm'))
+    expect(onResetGrimoire).toHaveBeenCalledTimes(1)
+  })
 })

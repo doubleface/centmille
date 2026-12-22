@@ -3,10 +3,18 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   clearCurrentGame,
+  clearGrimoireIds,
+  GRIMOIRE_STORAGE_KEY,
+  LAST_PLAYERS_STORAGE_KEY,
   loadCurrentGame,
+  loadGrimoireIds,
+  loadLastPlayers,
   makeManualSavePayload,
+  mergeGrimoireIds,
   STORAGE_KEY,
   saveCurrentGame,
+  saveGrimoireIds,
+  saveLastPlayers,
 } from './storage.js'
 
 afterEach(() => {
@@ -50,5 +58,45 @@ describe('web storage', () => {
 
     clearCurrentGame()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('saves, merges, validates and clears persistent grimoire IDs', () => {
+    expect(loadGrimoireIds()).toEqual([])
+
+    saveGrimoireIds(['card:bouclier', 'card:bouclier', '', 42])
+    expect(loadGrimoireIds()).toEqual(['card:bouclier'])
+
+    mergeGrimoireIds(['magic:jackpot', 'card:bouclier'])
+    expect(loadGrimoireIds()).toEqual(['card:bouclier', 'magic:jackpot'])
+
+    window.localStorage.setItem(GRIMOIRE_STORAGE_KEY, '{bad')
+    expect(loadGrimoireIds()).toEqual([])
+
+    window.localStorage.setItem(GRIMOIRE_STORAGE_KEY, JSON.stringify({ not: 'array' }))
+    expect(loadGrimoireIds()).toEqual([])
+
+    clearGrimoireIds()
+    expect(window.localStorage.getItem(GRIMOIRE_STORAGE_KEY)).toBeNull()
+  })
+
+  it('saves, loads and validates last players list', () => {
+    expect(loadLastPlayers()).toBeNull()
+    expect(saveLastPlayers(['OnlyOne'])).toBeNull()
+    expect(saveLastPlayers(null)).toBeNull()
+
+    expect(saveLastPlayers([' Alice ', 'Bob'])).toEqual(['Alice', 'Bob'])
+    expect(loadLastPlayers()).toEqual(['Alice', 'Bob'])
+
+    window.localStorage.setItem(LAST_PLAYERS_STORAGE_KEY, '{bad')
+    expect(loadLastPlayers()).toBeNull()
+
+    window.localStorage.setItem(LAST_PLAYERS_STORAGE_KEY, JSON.stringify(['Alice']))
+    expect(loadLastPlayers()).toBeNull()
+
+    window.localStorage.setItem(LAST_PLAYERS_STORAGE_KEY, JSON.stringify(['Alice', ' alice ']))
+    expect(loadLastPlayers()).toBeNull()
+
+    window.localStorage.setItem(LAST_PLAYERS_STORAGE_KEY, JSON.stringify(['Alice', '  ']))
+    expect(loadLastPlayers()).toBeNull()
   })
 })

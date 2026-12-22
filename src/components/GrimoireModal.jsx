@@ -27,7 +27,10 @@ export function GrimoireModal({
   onClose,
   mode = 'cent-mille',
   modeConfig = null,
+  onResetGrimoire = null,
 }) {
+  const [confirmingReset, setConfirmingReset] = useState(false)
+
   if (!isOpen) return null
 
   const config = modeConfig ?? resolveGameMode({ mode })
@@ -279,6 +282,43 @@ export function GrimoireModal({
             </div>
           </section>
         </div>
+
+        {onResetGrimoire && discoveredIds.length > 0 ? (
+          <div className="grimoire-modal__footer">
+            {!confirmingReset ? (
+              <button
+                type="button"
+                className="btn btn--ghost grimoire-modal__reset"
+                data-testid="grimoire-reset"
+                onClick={() => setConfirmingReset(true)}
+              >
+                Réinitialiser le Grimoire
+              </button>
+            ) : (
+              <div className="corner-menu__confirm-actions">
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  data-testid="grimoire-reset-confirm"
+                  onClick={() => {
+                    onResetGrimoire()
+                    setConfirmingReset(false)
+                  }}
+                >
+                  Confirmer
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  data-testid="grimoire-reset-cancel"
+                  onClick={() => setConfirmingReset(false)}
+                >
+                  Annuler
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   )

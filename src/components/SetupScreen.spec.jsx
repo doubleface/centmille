@@ -2,10 +2,12 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { saveLastPlayers } from '../storage/storage.js'
 import { SetupScreen } from './SetupScreen.jsx'
 
 afterEach(() => {
   cleanup()
+  window.localStorage.clear()
 })
 
 describe('SetupScreen', () => {
@@ -237,5 +239,35 @@ describe('SetupScreen', () => {
         delete window.matchMedia
       }
     }
+  })
+
+  it('loads saved last players, shuffles player order deterministically and opens utility modals', () => {
+    saveLastPlayers(['Alice', 'Bob', 'Charlie'])
+    const onOpenGrimoire = vi.fn()
+    const onOpenRules = vi.fn()
+    const onStart = vi.fn()
+
+    render(
+      <SetupScreen
+        onStart={onStart}
+        onOpenGrimoire={onOpenGrimoire}
+        onOpenRules={onOpenRules}
+        rng={() => 0}
+      />
+    )
+
+    expect(screen.getByDisplayValue('Alice')).toBeTruthy()
+    expect(screen.getByDisplayValue('Bob')).toBeTruthy()
+    expect(screen.getByDisplayValue('Charlie')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('shuffle-players-btn'))
+    fireEvent.click(screen.getByText('Commencer la partie'))
+    expect(onStart).toHaveBeenCalledWith(['Bob', 'Charlie', 'Alice'])
+
+    fireEvent.click(screen.getByTestId('setup-open-grimoire'))
+    expect(onOpenGrimoire).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByTestId('setup-open-rules'))
+    expect(onOpenRules).toHaveBeenCalledTimes(1)
   })
 })

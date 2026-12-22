@@ -43,6 +43,7 @@ vi.mock('./hooks/useGame.js', () => ({
 
 afterEach(() => {
   cleanup()
+  window.localStorage.clear()
 })
 
 describe('App collision review', () => {
@@ -528,5 +529,99 @@ describe('App Cent Mille integration', () => {
     expect(playSpy.mock.calls.length).toBe(countBeforeLastDismiss)
 
     playSpy.mockRestore()
+  })
+
+  it('displays and dismisses silent event feed toast, translates errors and opens Rules/Log modals', () => {
+    activeSnapshot = {
+      mode: 'cent-mille',
+      players: [
+        { name: 'Alice', score: 2000, hasOpened: true, hand: [] },
+        { name: 'Bob', score: 1000, hasOpened: true, hand: [] },
+      ],
+      currentPlayerIndex: 0,
+      winnerIndex: null,
+      events: [{ type: 'tax-paid', from: 'Alice', to: 'Bob', amount: 200 }],
+    }
+
+    mockRecordTurn.mockReturnValueOnce([
+      { type: 'tax-paid', from: 'Alice', to: 'Bob', amount: 200 },
+    ])
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Score du tour'), { target: { value: '500' } })
+    fireEvent.click(screen.getByText('Valider'))
+    expect(screen.getByTestId('event-feed-banner').textContent).toContain('taxe')
+    fireEvent.click(screen.getByTestId('event-feed-dismiss'))
+    expect(screen.queryByTestId('event-feed-banner')).toBeNull()
+
+    // Translates English error thrown by Game engine
+    mockRecordTurn.mockImplementationOnce(() => {
+      throw new Error('Cannot overshoot 10000 points')
+    })
+    fireEvent.change(screen.getByLabelText('Score du tour'), { target: { value: '500' } })
+    fireEvent.click(screen.getByText('Valider'))
+    expect(screen.getByText(/Impossible de dépasser 10[\s\u00a0\u202f]000 points\./)).toBeTruthy()
+
+    // Opens and closes Rules and Log modals from corner menu
+    fireEvent.click(screen.getByLabelText('Menu de la partie'))
+    fireEvent.click(screen.getByTestId('menu-open-rules'))
+    expect(screen.getByTestId('rules-modal')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('rules-close'))
+    expect(screen.queryByTestId('rules-modal')).toBeNull()
+
+    fireEvent.click(screen.getByLabelText('Menu de la partie'))
+    fireEvent.click(screen.getByTestId('menu-open-log'))
+    expect(screen.getByTestId('event-log-modal')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('event-log-close'))
+    expect(screen.queryByTestId('event-log-modal')).toBeNull()
+  })
+
+  it('opens Grimoire and Rules from SetupScreen and replays with same players from WinnerBanner', () => {
+    activeSnapshot = null
+    const { rerender } = render(<App />)
+
+    fireEvent.click(screen.getByTestId('setup-open-grimoire'))
+    expect(screen.getByTestId('grimoire-modal')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('grimoire-close'))
+
+    fireEvent.click(screen.getByTestId('setup-open-rules'))
+    expect(screen.getByTestId('rules-modal')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('rules-close'))
+
+    // Replay in quick-10k
+    activeSnapshot = {
+      mode: 'quick-10k',
+      players: [
+        { name: 'Alice', score: 10000, hasOpened: true, hand: [] },
+        { name: 'Bob', score: 7000, hasOpened: true, hand: [] },
+      ],
+      currentPlayerIndex: 0,
+      winnerIndex: 0,
+      events: [],
+    }
+    rerender(<App />)
+    fireEvent.click(screen.getByTestId('winner-replay-btn'))
+    expect(mockStartGame).toHaveBeenCalledWith(['Alice', 'Bob'])
+
+    // Replay in dix-mille-bonus
+    activeSnapshot = { ...activeSnapshot, mode: 'dix-mille-bonus' }
+    rerender(<App />)
+    fireEvent.click(screen.getByTestId('winner-replay-btn'))
+    expect(mockStartGame).toHaveBeenCalledWith(['Alice', 'Bob'], { mode: 'dix-mille-bonus' })
+
+    // Replay in cent-mille preserves options
+    activeSnapshot = {
+      ...activeSnapshot,
+      mode: 'cent-mille',
+      redZoneEnabled: false,
+      shopEnabled: true,
+    }
+    rerender(<App />)
+    fireEvent.click(screen.getByTestId('winner-replay-btn'))
+    expect(mockStartGame).toHaveBeenCalledWith(['Alice', 'Bob'], {
+      mode: 'cent-mille',
+      redZoneEnabled: false,
+      shopEnabled: true,
+    })
   })
 })

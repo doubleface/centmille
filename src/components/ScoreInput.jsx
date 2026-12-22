@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { TurnRules } from '../game/TurnRules.js'
 
 const turnRules = new TurnRules()
+const QUICK_STEPS = [50, 100, 500, 1000]
+const formatNumber = (value) => Number(value ?? 0).toLocaleString('fr-FR')
 
 export const ScoreInput = ({
   currentPlayer,
@@ -17,6 +19,9 @@ export const ScoreInput = ({
   currentPlayerIndex = 0,
   openingScore = 500,
   activeTurnModifiers = {},
+  targetScore = 10000,
+  tiers = [],
+  truceActive = false,
 }) => {
   const [rawTurnScore, setRawTurnScore] = useState('')
   const [selectedBombTarget, setSelectedBombTarget] = useState(null)
@@ -29,16 +34,16 @@ export const ScoreInput = ({
     : isPositiveStep && turnScore % 100 === 0
 
   const needsOpening = Boolean(currentPlayer && !currentPlayer.hasOpened)
-  const effectiveOpeningScore = isScoreInteger
-    ? turnRules.computeScore(turnScore, activeTurnModifiers)
-    : 0
-  const isOpeningBlocked = needsOpening && effectiveOpeningScore < openingScore
+  const effectiveScore = isScoreInteger ? turnRules.computeScore(turnScore, activeTurnModifiers) : 0
+  const isOpeningBlocked = needsOpening && effectiveScore < openingScore
   const canValidate = isStepValid && !isOpeningBlocked && !isLocked
 
   const targetCandidates = players
     .map((player, index) => ({
       index,
       name: typeof player === 'string' ? player : (player?.name ?? `Joueur ${index + 1}`),
+      score: typeof player === 'object' ? (player?.score ?? null) : null,
+      isGhost: Boolean(typeof player === 'object' && player?.status?.ghost),
     }))
     .filter((entry) => entry.index !== currentPlayerIndex)
 
@@ -49,6 +54,96 @@ export const ScoreInput = ({
 
   const shouldShowBombPicker =
     bombHolder && isScoreInteger && turnScore >= 1000 && players.length > 1
+
+  const preview = useMemo(() => {
+    if (!isScoreInteger || turnScore <= 0) return null
+
+    const projectedScore = (currentPlayer?.score ?? 0) + effectiveScore
+    const contratFailed =
+      activeTurnModifiers?.contratTarget !== null &&
+      activeTurnModifiers?.contratTarget !== undefined &&
+      turnScore !== activeTurnModifiers.contratTarget
+    const toutOuRienFailed = Boolean(activeTurnModifiers?.toutOuRien && turnScore < 1000)
+    const cursedFailed = Boolean(currentPlayer?.status?.cursed && turnScore < 500)
+    const overshoots = projectedScore > targetScore
+
+    if (contratFailed) {
+      return {
+        tone: 'warning',
+        text: `Contrat manqué : objectif exact ${formatNumber(activeTurnModifiers.contratTarget)} pts (entraîne un échec).`,
+      }
+    }
+    if (toutOuRienFailed) {
+      return {
+        tone: 'warning',
+        text: 'Tout ou Rien manqué : moins de 1 000 pts (2 bâtons d’échec).',
+      }
+    }
+    if (cursedFailed) {
+      return {
+        tone: 'warning',
+        text: 'Malédiction : moins de 500 pts (entraîne un échec).',
+      }
+    }
+    if (overshoots) {
+      return {
+        tone: 'warning',
+        text: `Dépassement : ${formatNumber(projectedScore)} > ${formatNumber(targetScore)} pts.`,
+      }
+    }
+    if (!isStepValid || isOpeningBlocked) return null
+
+    const parts = [
+      effectiveScore !== turnScore
+        ? `${formatNumber(turnScore)} → ${formatNumber(effectiveScore)} pts · Total : ${formatNumber(projectedScore)}`
+        : `Nouveau total : ${formatNumber(projectedScore)} pts`,
+    ]
+    let tone = 'normal'
+
+    if (projectedScore === targetScore) {
+      parts.push('🏆 Victoire exacte !')
+      tone = 'success'
+    }
+    if (!truceActive) {
+      const victims = targetCandidates
+        .filter((candidate) => !candidate.isGhost && candidate.score === projectedScore)
+        .map((candidate) => candidate.name)
+      if (victims.length > 0) {
+        parts.push(`💥 Collision avec ${victims.join(', ')} !`)
+        tone = 'success'
+      }
+    }
+    const reachedTier = tiers.find(
+      (tier) => projectedScore >= tier && (currentPlayer?.highestTierReached ?? 0) < tier
+    )
+    if (reachedTier) {
+      parts.push(`🏁 Palier ${formatNumber(reachedTier)} !`)
+      tone = 'success'
+    }
+
+    return { tone, text: parts.join(' · ') }
+  }, [
+    activeTurnModifiers,
+    currentPlayer,
+    effectiveScore,
+    isOpeningBlocked,
+    isScoreInteger,
+    isStepValid,
+    targetCandidates,
+    targetScore,
+    tiers,
+    truceActive,
+    turnScore,
+  ])
+
+  const handleQuickAdd = (delta) => {
+    if (isLocked) return
+    setRawTurnScore((previous) => {
+      const parsed = Number.parseInt(previous, 10)
+      const base = Number.isInteger(parsed) && parsed > 0 ? parsed : 0
+      return String(base + delta)
+    })
+  }
 
   const handleValidate = () => {
     if (!canValidate) return
@@ -98,6 +193,41 @@ export const ScoreInput = ({
           }}
         />
       </div>
+
+      <div className="score-quick-row" data-testid="score-quick-buttons">
+        {QUICK_STEPS.map((step) => (
+          <button
+            key={step}
+            type="button"
+            className="score-quick-btn"
+            disabled={isLocked}
+            onClick={() => handleQuickAdd(step)}
+          >
+            +{step}
+          </button>
+        ))}
+        {rawTurnScore ? (
+          <button
+            type="button"
+            className="score-quick-btn score-quick-btn--clear"
+            aria-label="Effacer le score"
+            disabled={isLocked}
+            onClick={() => setRawTurnScore('')}
+          >
+            C
+          </button>
+        ) : null}
+      </div>
+
+      {preview ? (
+        <p
+          className={`score-preview${preview.tone !== 'normal' ? ` score-preview--${preview.tone}` : ''}`}
+          data-testid="score-preview"
+          aria-live="polite"
+        >
+          {preview.text}
+        </p>
+      ) : null}
 
       {shouldShowBombPicker ? (
         <div className="turn__bomb-target">
