@@ -230,14 +230,42 @@ export const SetupScreen = ({
             </button>
           ) : null}
           {onOpenRules ? (
-            <button
-              type="button"
-              className="btn btn--ghost"
-              data-testid="setup-open-rules"
-              onClick={onOpenRules}
-            >
-              📜 Règles &amp; barème
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn--ghost rules-present-btn"
+                data-testid="setup-present-rules"
+                onClick={() =>
+                  onOpenRules({
+                    mode,
+                    escalationEnabled,
+                    allowOvershootWin,
+                    redZoneEnabled,
+                    shopEnabled,
+                    view: 'slides',
+                  })
+                }
+              >
+                🎬 Présenter les règles
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                data-testid="setup-open-rules"
+                onClick={() =>
+                  onOpenRules({
+                    mode,
+                    escalationEnabled,
+                    allowOvershootWin,
+                    redZoneEnabled,
+                    shopEnabled,
+                    view: 'summary',
+                  })
+                }
+              >
+                📜 Règles &amp; barème
+              </button>
+            </>
           ) : null}
         </div>
       ) : null}

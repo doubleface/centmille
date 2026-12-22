@@ -196,7 +196,11 @@ export const App = () => {
   const [collisionReviewIndex, setCollisionReviewIndex] = useState(0)
   const [revealQueue, setRevealQueue] = useState([])
   const [isGrimoireOpen, setIsGrimoireOpen] = useState(false)
-  const [isRulesOpen, setIsRulesOpen] = useState(false)
+  const [rulesModalState, setRulesModalState] = useState({
+    open: false,
+    view: 'summary',
+    previewOptions: null,
+  })
   const [isLogOpen, setIsLogOpen] = useState(false)
   const [recentFeed, setRecentFeed] = useState([])
   const [swUpdateHandler, setSwUpdateHandler] = useState(null)
@@ -451,6 +455,26 @@ export const App = () => {
     setRevealQueue((q) => q.slice(1))
   }
 
+  const openRulesModal = (options = {}) => {
+    setRulesModalState({
+      open: true,
+      view: options?.view === 'slides' ? 'slides' : 'summary',
+      previewOptions: options?.mode
+        ? {
+            mode: options.mode,
+            escalationEnabled: Boolean(options.escalationEnabled),
+            allowOvershootWin: Boolean(options.allowOvershootWin),
+            redZoneEnabled: options.redZoneEnabled,
+            shopEnabled: options.shopEnabled,
+          }
+        : null,
+    })
+  }
+
+  const closeRulesModal = () => {
+    setRulesModalState((previous) => ({ ...previous, open: false }))
+  }
+
   return (
     <main>
       {swUpdateHandler ? (
@@ -482,7 +506,7 @@ export const App = () => {
           onStart={handleStart}
           preloadStatus={preloadStatus}
           onOpenGrimoire={() => setIsGrimoireOpen(true)}
-          onOpenRules={() => setIsRulesOpen(true)}
+          onOpenRules={openRulesModal}
         />
       ) : (
         <GameScreen
@@ -514,7 +538,7 @@ export const App = () => {
           lastPlayedCardId={snapshot?.lastPlayedCardId ?? null}
           onPlayCard={handlePlayCard}
           onOpenGrimoire={() => setIsGrimoireOpen(true)}
-          onOpenRules={() => setIsRulesOpen(true)}
+          onOpenRules={() => openRulesModal({ view: 'summary' })}
           onOpenLog={() => setIsLogOpen(true)}
           recentFeed={recentFeed}
           onDismissFeed={() => setRecentFeed([])}
@@ -540,7 +564,7 @@ export const App = () => {
               revealQueue.length > 0 ||
               snapshot?.pendingInteraction ||
               isGrimoireOpen ||
-              isRulesOpen ||
+              rulesModalState.open ||
               isLogOpen
           )}
         />
@@ -565,11 +589,26 @@ export const App = () => {
         modeConfig={hasGame ? modeConfig : null}
       />
       <RulesModal
-        isOpen={isRulesOpen}
-        onClose={() => setIsRulesOpen(false)}
-        mode={hasGame ? mode : 'quick-10k'}
-        escalationEnabled={Boolean(snapshot?.escalationEnabled)}
-        allowOvershootWin={Boolean(snapshot?.allowOvershootWin)}
+        isOpen={rulesModalState.open}
+        initialView={rulesModalState.view}
+        onClose={closeRulesModal}
+        mode={hasGame ? mode : (rulesModalState.previewOptions?.mode ?? 'quick-10k')}
+        escalationEnabled={
+          hasGame
+            ? Boolean(snapshot?.escalationEnabled)
+            : Boolean(rulesModalState.previewOptions?.escalationEnabled)
+        }
+        allowOvershootWin={
+          hasGame
+            ? Boolean(snapshot?.allowOvershootWin)
+            : Boolean(rulesModalState.previewOptions?.allowOvershootWin)
+        }
+        redZoneEnabled={
+          hasGame ? snapshot?.redZoneEnabled : rulesModalState.previewOptions?.redZoneEnabled
+        }
+        shopEnabled={
+          hasGame ? snapshot?.modeConfig?.shopEnabled : rulesModalState.previewOptions?.shopEnabled
+        }
       />
       <EventLogModal
         isOpen={isLogOpen}

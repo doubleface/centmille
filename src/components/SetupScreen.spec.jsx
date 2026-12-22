@@ -281,6 +281,24 @@ describe('SetupScreen', () => {
     expect(onOpenGrimoire).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByTestId('setup-open-rules'))
-    expect(onOpenRules).toHaveBeenCalledTimes(1)
+    expect(onOpenRules).toHaveBeenCalledWith({
+      mode: 'quick-10k',
+      escalationEnabled: true,
+      allowOvershootWin: false,
+      redZoneEnabled: true,
+      shopEnabled: true,
+      view: 'summary',
+    })
+
+    fireEvent.click(screen.getByTestId('mode-cent-mille'))
+    fireEvent.click(screen.getByTestId('setup-present-rules'))
+    expect(onOpenRules).toHaveBeenCalledWith({
+      mode: 'cent-mille',
+      escalationEnabled: true,
+      allowOvershootWin: false,
+      redZoneEnabled: true,
+      shopEnabled: true,
+      view: 'slides',
+    })
   })
 })

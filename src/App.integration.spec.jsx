@@ -589,6 +589,13 @@ describe('App Cent Mille integration', () => {
 
     fireEvent.click(screen.getByTestId('setup-open-rules'))
     expect(screen.getByTestId('rules-modal')).toBeTruthy()
+    expect(screen.getByTestId('rules-mode-section')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('rules-close'))
+
+    fireEvent.click(screen.getByTestId('mode-cent-mille'))
+    fireEvent.click(screen.getByTestId('setup-present-rules'))
+    expect(screen.getByTestId('rules-slide').dataset.slideId).toBe('goal')
+    expect(screen.getByTestId('rules-slide-counter').textContent).toBe('1 / 5')
     fireEvent.click(screen.getByTestId('rules-close'))
 
     // Replay in quick-10k

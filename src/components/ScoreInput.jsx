@@ -3,7 +3,7 @@ import { getEffectiveTableMultiplier } from '../game/GameMode.js'
 import { TurnRules } from '../game/TurnRules.js'
 
 const turnRules = new TurnRules()
-const QUICK_STEPS = [50, 100, 500, 1000]
+const QUICK_STEPS = [50, 100, 300, 400, 500]
 const formatNumber = (value) => Number(value ?? 0).toLocaleString('fr-FR')
 
 export const ScoreInput = ({

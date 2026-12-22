@@ -216,13 +216,14 @@ describe('ScoreInput', () => {
     )
 
     const input = screen.getByLabelText('Score du tour')
+    expect(screen.queryByText('+1000')).toBeNull()
     fireEvent.click(screen.getByText('+500'))
     expect(input.value).toBe('500')
+    fireEvent.click(screen.getByText('+400'))
+    fireEvent.click(screen.getByText('+300'))
     fireEvent.click(screen.getByText('+100'))
     fireEvent.click(screen.getByText('+50'))
-    expect(input.value).toBe('650')
-    fireEvent.click(screen.getByText('+1000'))
-    expect(input.value).toBe('1650')
+    expect(input.value).toBe('1350')
 
     fireEvent.click(screen.getByLabelText('Effacer le score'))
     expect(input.value).toBe('')
