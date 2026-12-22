@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newDiceTurn, rollDiceTurn } from '../game/DiceTurn.js'
 import { DiceTray } from './DiceTray.jsx'
 
@@ -234,5 +234,56 @@ describe('faces du plateau réellement rendues, sans mock', () => {
     expect(within(tray).getAllByText('Libre')).toHaveLength(3)
     expect(screen.getByText('Terminez les confirmations avant de continuer.')).toBeTruthy()
     for (const button of within(tray).getAllByRole('button')) expect(button.disabled).toBe(true)
+  })
+
+  it('applique la grille 6 dés, marque les dés lancés et affiche l’alerte Malédiction', () => {
+    const view = render(
+      <DiceTray
+        turn={rollDiceTurn(newDiceTurn([], 6), [1, 5, 2, 3, 2, 6])}
+        player={{ name: 'Alice', score: 0, hasOpened: true, status: { cursed: true } }}
+        openingScore={500}
+        targetScore={10000}
+      />
+    )
+    const list = screen.getByRole('list', { name: 'Résultats des dés' })
+    expect(list.classList.contains('dice-tray__dice--six')).toBe(true)
+    expect(list.querySelectorAll('.dice-tray__die--rolled')).toHaveLength(6)
+    expect(screen.getByText(/Malédiction : il faut au moins 500 points/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Confirmer l’échec (malédiction)' })).toBeTruthy()
+
+    // Quand le cumul atteint >= 500, l’alerte disparaît
+    view.rerender(
+      <DiceTray
+        turn={rollDiceTurn(newDiceTurn([], 6), [1, 1, 1, 2, 3, 4])}
+        player={{ name: 'Alice', score: 0, hasOpened: true, status: { cursed: true } }}
+        openingScore={500}
+        targetScore={10000}
+      />
+    )
+    expect(screen.queryByText(/Malédiction : il faut au moins 500 points/)).toBeNull()
+  })
+
+  it('affiche le sélecteur de cible Bombe en dés virtuels >= 1000 et transmet bombTargetIndex', () => {
+    const onFinish = vi.fn()
+    render(
+      <DiceTray
+        turn={rollDiceTurn(newDiceTurn(), [1, 1, 1, 2, 3])}
+        player={{ name: 'Alice', score: 2000, hasOpened: true }}
+        openingScore={500}
+        targetScore={100000}
+        bombHolder={true}
+        players={[
+          { name: 'Alice', score: 2000 },
+          { name: 'Bob', score: 1000 },
+          { name: 'Charlie', score: 500 },
+        ]}
+        currentPlayerIndex={0}
+        onFinish={onFinish}
+      />
+    )
+    const select = screen.getByTestId('dice-bomb-target-select')
+    fireEvent.change(select, { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Arrêter et marquer' }))
+    expect(onFinish).toHaveBeenCalledWith({ bombTargetIndex: 2 })
   })
 })

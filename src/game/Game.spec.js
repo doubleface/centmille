@@ -19,6 +19,35 @@ describe('Game', () => {
     expect(seeded.discoveredIds).toEqual(['card:bouclier', 'magic:jackpot'])
   })
 
+  it('bounds persisted undo history and handles invalid restore payloads', () => {
+    const game = new Game(['Alice', 'Bob'])
+    for (let i = 0; i < 12; i += 1) {
+      game.recordTurn(500)
+    }
+    expect(game.getUndoHistory()).toHaveLength(10)
+    expect(game.getUndoHistory(0)).toEqual([])
+
+    const restored = Game.fromSnapshot(game.getSnapshot())
+    restored.restoreUndoHistory(game.getUndoHistory())
+    expect(restored.undoStack).toHaveLength(10)
+
+    restored.restoreUndoHistory(null)
+    expect(restored.undoStack).toEqual([])
+  })
+
+  it('passes bomb target options through finishDiceTurn in virtual dice mode', () => {
+    const game = new Game(['Alice', 'Bob', 'Charlie'], {
+      mode: 'cent-mille',
+      rng: () => 0,
+    })
+    game.setDiceMode('virtual')
+    game.bombState = { holderIndex: 0, remainingTableRounds: 3 }
+    game.rollDice()
+    expect(game.diceTurn.total).toBeGreaterThanOrEqual(1000)
+    game.finishDiceTurn({ bombTargetIndex: 2 })
+    expect(game.bombState?.holderIndex).toBe(2)
+  })
+
   it('forbids opening below openingScore', () => {
     const game = new Game(['Alice', 'Bob'])
 

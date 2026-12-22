@@ -14,7 +14,9 @@ const restoreGameFromStorage = () => {
   if (!payload) return null
 
   try {
-    return Game.fromSnapshot(payload.snapshot)
+    const restored = Game.fromSnapshot(payload.snapshot)
+    restored.restoreUndoHistory(payload.undoStack)
+    return restored
   } catch {
     clearCurrentGame()
     return null
@@ -40,6 +42,10 @@ export const useGame = () => {
     )
   }
 
+  const persistGame = (targetGame, snapshotOverride = null) => {
+    saveCurrentGame(snapshotOverride ?? targetGame.getSnapshot(), targetGame.getUndoHistory())
+  }
+
   const snapshot = useMemo(() => {
     if (!game) return null
     void revision
@@ -48,7 +54,7 @@ export const useGame = () => {
 
   const startGame = (playerNames, options = {}) => {
     const nextGame = new Game(playerNames, { ...options, discoveredIds: grimoireIds })
-    saveCurrentGame(nextGame.getSnapshot())
+    persistGame(nextGame)
     setGame(nextGame)
     setRevision((value) => value + 1)
 
@@ -60,7 +66,7 @@ export const useGame = () => {
 
     const actionEvents = game.recordTurn(turnScore, turnOptions)
     syncGrimoire(game)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
 
     return actionEvents
@@ -71,7 +77,7 @@ export const useGame = () => {
 
     const actionEvents = game.recordBust(bustOptions)
     syncGrimoire(game)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
 
     return actionEvents
@@ -82,7 +88,7 @@ export const useGame = () => {
 
     const actionEvents = game.playCard(cardId, payload)
     syncGrimoire(game)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
 
     return actionEvents
@@ -93,7 +99,7 @@ export const useGame = () => {
 
     const actionEvents = game.resolvePendingInteraction(choice)
     syncGrimoire(game)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
 
     return actionEvents
@@ -105,7 +111,7 @@ export const useGame = () => {
     const restoredSnapshot = game.undoLastEvent()
     if (!restoredSnapshot) return null
 
-    saveCurrentGame(restoredSnapshot)
+    persistGame(game, restoredSnapshot)
     setRevision((value) => value + 1)
 
     return restoredSnapshot
@@ -114,22 +120,23 @@ export const useGame = () => {
   const setDiceMode = (mode) => {
     if (!game) throw new Error('No active game')
     game.setDiceMode(mode)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
   }
 
   const rollDice = (options) => {
     if (!game) throw new Error('No active game')
     game.rollDice(options)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
   }
 
-  const finishDiceTurn = () => {
+  const finishDiceTurn = (turnOptions) => {
     if (!game) throw new Error('No active game')
-    const actionEvents = game.finishDiceTurn()
+    const actionEvents =
+      turnOptions !== undefined ? game.finishDiceTurn(turnOptions) : game.finishDiceTurn()
     syncGrimoire(game)
-    saveCurrentGame(game.getSnapshot())
+    persistGame(game)
     setRevision((value) => value + 1)
     return actionEvents
   }
@@ -139,7 +146,7 @@ export const useGame = () => {
     setGrimoireIds([])
     if (game) {
       game.discoveredIds = []
-      saveCurrentGame(game.getSnapshot())
+      persistGame(game)
       setRevision((value) => value + 1)
     }
   }

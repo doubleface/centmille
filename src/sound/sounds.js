@@ -288,6 +288,17 @@ const downgrade = (v) => {
   }
 }
 
+const diceRoll = (v) => {
+  for (let i = 0; i < 4; i++) {
+    noise(v, {
+      at: i * 0.045,
+      dur: 0.035,
+      gain: 0.16 - i * 0.02,
+      filter: { type: 'bandpass', freq: 1400 + i * 260, q: 2.5 },
+    })
+  }
+}
+
 export const SOUND_CATEGORIES = [
   { id: 'rarity', label: 'Tirage de carte (par rareté)' },
   { id: 'card', label: 'Sons signatures de cartes' },
@@ -436,6 +447,13 @@ export const SOUNDS = [
     label: 'Victoire',
     intent: 'Fanfare « ta-da » complète',
     play: victory,
+  },
+  {
+    id: 'dice-roll',
+    category: 'game',
+    label: 'Lancer de dés 🎲',
+    intent: 'Cliquetis rapide des dés qui roulent sur la table',
+    play: diceRoll,
   },
   {
     id: 'downgrade',

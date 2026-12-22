@@ -189,8 +189,11 @@ describe('SetupScreen', () => {
     render(<SetupScreen onStart={vi.fn()} />)
 
     const apkLink = screen.getByTestId('apk-download-link')
-    expect(apkLink.getAttribute('href')).toBe('./centmille.apk')
+    expect(apkLink.getAttribute('href')).toBe(
+      'https://github.com/doubleface/centmille/releases/latest/download/centmille.apk'
+    )
     expect(apkLink.getAttribute('download')).toBe('centmille.apk')
+    expect(apkLink.getAttribute('rel')).toBe('noopener noreferrer')
     expect(apkLink.textContent).toContain('Télécharger l’application Android (.apk)')
   })
 

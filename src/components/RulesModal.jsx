@@ -1,4 +1,5 @@
 import { resolveGameMode } from '../game/GameMode.js'
+import { useModalA11y } from '../hooks/useModalA11y.js'
 
 const MODE_LABELS = {
   'quick-10k': '⚡ Partie rapide (10 000)',
@@ -9,6 +10,7 @@ const MODE_LABELS = {
 const formatNumber = (value) => Number(value ?? 0).toLocaleString('fr-FR')
 
 export function RulesModal({ isOpen = false, onClose, mode = 'quick-10k' }) {
+  const dialogRef = useModalA11y({ isOpen, onClose })
   if (!isOpen) return null
 
   const config = resolveGameMode({ mode })
@@ -16,7 +18,14 @@ export function RulesModal({ isOpen = false, onClose, mode = 'quick-10k' }) {
 
   return (
     <div className="modal-overlay" data-testid="rules-modal">
-      <div className="grimoire-modal" role="dialog" aria-modal="true" aria-label="Règles et barème">
+      <div
+        ref={dialogRef}
+        className="grimoire-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Règles et barème"
+        tabIndex={-1}
+      >
         <div className="grimoire-modal__header">
           <h2 className="grimoire-modal__title">📜 Règles &amp; barème</h2>
           <button

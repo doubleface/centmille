@@ -1,4 +1,5 @@
 import { evaluateAchievements } from './achievements.js'
+import { applyCardEffect, validatePlayCard } from './cardEffects.js'
 import { drawCardByRarity, drawDistinctCards, drawRandomCard, findCard } from './cardsCatalog.js'
 import { applyCollisionChain } from './collisionChain.js'
 import {
@@ -8,16 +9,22 @@ import {
   diceTurnScore,
   newDiceTurn,
   resetDiceTurn,
-  restoreDiceTurn,
   retryDiceTurn,
   rollDiceTurn,
   setDiceCapacity,
 } from './DiceTurn.js'
 import { resolveGameMode } from './GameMode.js'
+import { deserializeGame, serializeGame } from './gameSnapshot.js'
 import { checkMagicNumber } from './magicNumbers.js'
 import { PlayerState } from './PlayerState.js'
+import {
+  applyPendingInteractionChoice,
+  validatePendingInteractionChoice,
+} from './pendingInteractions.js'
 import { TurnRules } from './TurnRules.js'
 import { drawTableEvent } from './tableEvents.js'
+
+export const MAX_PERSISTED_UNDO = 10
 
 export class Game {
   constructor(playerNames, options = {}) {
@@ -159,7 +166,7 @@ export class Game {
     this.diceBustCarry = null
   }
 
-  finishDiceTurn() {
+  finishDiceTurn(turnOptions = {}) {
     if (this.diceMode !== 'virtual') throw new Error('Activez les dés virtuels.')
     if (this.diceTurn.phase === 'bust')
       return this.recordBust({ accumulatedPoints: this.diceTurn.lost })
@@ -176,7 +183,7 @@ export class Game {
       this.activeTurnModifiers
     )
     if (reason) throw new Error(reason)
-    return this.recordTurn(this.diceTurn.total)
+    return this.recordTurn(this.diceTurn.total, turnOptions)
   }
 
   createDiceCarry(total, turn = this.diceTurn) {
@@ -342,109 +349,8 @@ export class Game {
   }
 
   playCard(cardId, payload = {}) {
-    if (this.winner) throw new Error('Game is already over')
-    if (!this.modeConfig.jokersEnabled) {
-      throw new Error('Jokers are not enabled in this mode')
-    }
-
+    const { cardIndex, effectCardId, nextDiceTurn } = validatePlayCard(this, cardId, payload)
     const player = this.getCurrentPlayer()
-    const cardIndex = player.hand.indexOf(cardId)
-    if (cardIndex === -1) {
-      throw new Error('Card is not in player hand')
-    }
-
-    const card = findCard(cardId)
-    if (!card) {
-      throw new Error(`Unknown card: ${cardId}`)
-    }
-
-    if (cardId === 'echo' && this.lastPlayedCardId === null) {
-      throw new Error('No previous card to echo')
-    }
-
-    const effectCardId = cardId === 'echo' ? this.lastPlayedCardId : cardId
-    const effectCard = findCard(effectCardId)
-
-    if (
-      this.modeConfig.redZoneEnabled &&
-      player.score >= this.modeConfig.redZoneThreshold &&
-      (card.isOffensive || effectCard?.isOffensive)
-    ) {
-      throw new Error('Cannot play offensive card in Red Zone')
-    }
-
-    if (effectCardId === 'aspirateur' && !this.lastTurnWasBust) {
-      throw new Error('Previous turn was not a bust')
-    }
-
-    if (effectCardId === 'aimant' && ![1, 5].includes(payload.face))
-      throw new Error('Aimant exige le choix de la face 1 ou 5.')
-    if (effectCardId === 'contrat') {
-      if (
-        !Number.isInteger(payload.targetScore) ||
-        payload.targetScore < 300 ||
-        payload.targetScore % 100 !== 0
-      ) {
-        throw new Error('Contrat requires targetScore >= 300 and multiple of 100')
-      }
-    }
-
-    const instantTargetCards = [
-      'gel',
-      'malediction',
-      'parieur',
-      'bombe',
-      'duel',
-      'troc',
-      'main-faible',
-      'aveugle',
-      'annonceur',
-    ]
-    if (instantTargetCards.includes(effectCardId)) {
-      if (
-        !Number.isInteger(payload.targetIndex) ||
-        payload.targetIndex < 0 ||
-        payload.targetIndex >= this.players.length ||
-        payload.targetIndex === this.currentPlayerIndex
-      ) {
-        throw new Error('Invalid target player')
-      }
-    }
-
-    if (cardId === 'pickpocket') {
-      const amount = this.modeConfig.pickpocketAmount ?? 1000
-      if (!this.findPickpocketTarget()) {
-        throw new Error(`No opponent with at least ${amount} points`)
-      }
-    }
-
-    if (cardId === 'teleporteur') {
-      if (!this.findTeleportTarget()) {
-        throw new Error('No player ahead within 3000 points')
-      }
-    }
-
-    const nextDiceTurn = this.previewDiceCard(effectCardId, payload)
-    const turn = nextDiceTurn ?? this.diceTurn
-    if (this.diceMode === 'virtual' && turn.phase === 'ready') {
-      const modifiers = {
-        ...this.activeTurnModifiers,
-        arrondi: this.activeTurnModifiers.arrondi || effectCardId === 'arrondi',
-        doubleur: this.activeTurnModifiers.doubleur || effectCardId === 'doubleur',
-        toutOuRien: this.activeTurnModifiers.toutOuRien || effectCardId === 'tout-ou-rien',
-        contratTarget:
-          effectCardId === 'contrat' ? payload.targetScore : this.activeTurnModifiers.contratTarget,
-      }
-      let projectedScore = player.score
-      if (effectCardId === 'teleporteur') {
-        projectedScore = this.findTeleportTarget()?.score ?? player.score
-      } else if (effectCardId === 'pickpocket' && this.findPickpocketTarget()) {
-        projectedScore += this.modeConfig.pickpocketAmount ?? 1000
-      }
-      // En ready, ni arrêter sans lancer ni relancer après dépassement ne serait légal.
-      if (projectedScore + diceTurnScore(turn, modifiers) > this.targetScore)
-        throw new Error('Cette carte dépasserait la cible avant le lancer obligatoire.')
-    }
     const previousSnapshot = this.getSnapshot()
     player.hand.splice(cardIndex, 1)
 
@@ -474,208 +380,7 @@ export class Game {
   }
 
   executeCardEffect(cardId, payload, actionEvents) {
-    const card = findCard(cardId)
-    const player = this.getCurrentPlayer()
-
-    actionEvents.push({
-      type: 'card-played',
-      player: player.name,
-      cardId,
-      soundId: card?.soundId,
-    })
-
-    let targetIndex = payload.targetIndex
-    if (card?.isOffensive && Number.isInteger(targetIndex)) {
-      const targetCandidate = this.players[targetIndex]
-      const boomerangIndex = targetCandidate.hand.indexOf('boomerang')
-      if (boomerangIndex !== -1) {
-        targetCandidate.hand.splice(boomerangIndex, 1)
-        const firstDiscovery = this.markDiscovered('card:boomerang')
-        actionEvents.push({
-          type: 'boomerang',
-          player: targetCandidate.name,
-          attacker: player.name,
-          cardId,
-          soundId: 'rarity-legendary',
-          firstDiscovery,
-        })
-        targetIndex = this.currentPlayerIndex
-      }
-    }
-
-    const targetPlayer = Number.isInteger(targetIndex) ? this.players[targetIndex] : null
-
-    switch (cardId) {
-      case 'arrondi':
-        this.activeTurnModifiers.arrondi = true
-        break
-      case 'doubleur':
-        this.activeTurnModifiers.doubleur = true
-        break
-      case 'sniper':
-        this.activeTurnModifiers.sniper = true
-        break
-      case 'assurance':
-        this.activeTurnModifiers.assurance = true
-        break
-      case 'tout-ou-rien':
-        this.activeTurnModifiers.toutOuRien = true
-        break
-      case 'contrat':
-        this.activeTurnModifiers.contratTarget = payload.targetScore
-        break
-      case 'aspirateur':
-      case 'sixieme-sens':
-      case 'seconde-chance':
-      case 'reset':
-      case 'convertisseur':
-      case 'cameleon':
-      case 'petite-suite':
-        this.activeTurnModifiers.declarativeCards.push(cardId)
-        break
-      case 'aimant':
-        this.activeTurnModifiers.aimantFace = payload.face
-        if (!this.activeTurnModifiers.declarativeCards.includes(cardId))
-          this.activeTurnModifiers.declarativeCards.push(cardId)
-        break
-      case 'gel':
-        targetPlayer.status.frozen = true
-        break
-      case 'malediction':
-        targetPlayer.status.cursed = true
-        break
-      case 'parieur':
-        this.activeBets.push({
-          betterIndex: this.currentPlayerIndex,
-          targetIndex,
-        })
-        break
-      case 'bombe':
-        this.bombState = { holderIndex: targetIndex, remainingTableRounds: 3 }
-        break
-      case 'duel':
-        this.activeDuels.push({
-          challengerIndex:
-            targetIndex === this.currentPlayerIndex ? payload.targetIndex : this.currentPlayerIndex,
-          targetIndex,
-          challengerScore: null,
-          targetScore: null,
-        })
-        break
-      case 'percepteur':
-        this.activeTaxCollector = {
-          collectorIndex: this.currentPlayerIndex,
-          remainingTurns: this.players.length,
-        }
-        break
-      case 'pickpocket': {
-        const amount = this.modeConfig.pickpocketAmount ?? 1000
-        const leader = this.findPickpocketTarget()
-        if (leader) {
-          leader.adjustScore(-amount)
-          player.adjustScore(amount)
-          actionEvents.push({
-            type: 'pickpocket',
-            thief: player.name,
-            victim: leader.name,
-            amount,
-          })
-        }
-        break
-      }
-      case 'teleporteur': {
-        const target = this.findTeleportTarget()
-        if (target) {
-          const oldPlayerScore = player.score
-          const oldTargetScore = target.score
-          player.adjustScore(oldTargetScore - oldPlayerScore)
-          target.adjustScore(oldPlayerScore - oldTargetScore)
-          actionEvents.push({
-            type: 'teleporteur',
-            player: player.name,
-            target: target.name,
-            playerScore: player.score,
-            targetScore: target.score,
-          })
-        }
-        break
-      }
-      case 'troc': {
-        if (player.hand.length > 0 && targetPlayer.hand.length > 0) {
-          const pIdx = Math.floor(this.rng() * player.hand.length)
-          const tIdx = Math.floor(this.rng() * targetPlayer.hand.length)
-          const pCard = player.hand[pIdx]
-          const tCard = targetPlayer.hand[tIdx]
-          player.hand[pIdx] = tCard
-          targetPlayer.hand[tIdx] = pCard
-          actionEvents.push({
-            type: 'troc',
-            player: player.name,
-            target: targetPlayer.name,
-            givenCardId: pCard,
-            receivedCardId: tCard,
-          })
-        }
-        break
-      }
-      case 'vampire':
-        player.status.vampire = true
-        break
-      case 'effaceur':
-        player.failedTurnsInRow = 0
-        break
-      case 'fantome':
-        player.status.ghost = true
-        break
-      case 'bis':
-        player.status.extraTurn = true
-        break
-      case 'pandore':
-        if (this.rng() < 0.5) {
-          const legCard = this.drawModeCardByRarity('legendary')
-          if (legCard) {
-            this.giveCardToPlayer(this.currentPlayerIndex, legCard.id, actionEvents, 'pandora')
-          }
-        } else {
-          player.status.cursed = true
-          actionEvents.push({
-            type: 'pandora-curse',
-            player: player.name,
-            soundId: 'curse',
-          })
-        }
-        break
-      case 'main-faible':
-        if (payload.refuseGage === true) {
-          targetPlayer.adjustScore(-500)
-          actionEvents.push({
-            type: 'gage-refused',
-            player: targetPlayer.name,
-            cardId: 'main-faible',
-            penalty: 500,
-          })
-        } else {
-          actionEvents.push({
-            type: 'gage',
-            player: targetPlayer.name,
-            cardId: 'main-faible',
-          })
-        }
-        break
-      case 'aveugle':
-      case 'annonceur':
-        actionEvents.push({
-          type: 'gage',
-          player: targetPlayer.name,
-          cardId,
-        })
-        break
-      case 'echo':
-        if (this.lastPlayedCardId) {
-          this.executeCardEffect(this.lastPlayedCardId, payload, actionEvents)
-        }
-        break
-    }
+    applyCardEffect(this, cardId, payload, actionEvents)
   }
 
   isUniqueLast(playerIndex) {
@@ -1578,241 +1283,12 @@ export class Game {
     }
 
     const interaction = this.pendingInteractions[0]
-
-    switch (interaction.type) {
-      case 'architect': {
-        const cardId = choice.cardId
-        if (!interaction.choices.includes(cardId)) {
-          throw new Error(`Invalid architect card choice: ${cardId}`)
-        }
-        break
-      }
-      case 'answer-42': {
-        const cardId = choice.cardId
-        if (!interaction.choices.includes(cardId)) {
-          throw new Error(`Invalid answer-42 card choice: ${cardId}`)
-        }
-        break
-      }
-      case 'hand-overflow': {
-        const discardId = choice.discardedCardId ?? choice.cardId
-        if (!interaction.choices.includes(discardId)) {
-          throw new Error(`Invalid card choice to discard: ${discardId}`)
-        }
-        break
-      }
-      case 'defensive-reaction': {
-        if (choice.skip !== true) {
-          const cardId = choice.cardId
-          if (!interaction.availableCards.includes(cardId)) {
-            throw new Error(`Invalid defensive card: ${cardId}`)
-          }
-        }
-        break
-      }
-      case 'shop': {
-        if (choice.skip !== true) {
-          const costMap = { common: 1000, rare: 2000, legendary: 4000 }
-          const cost = costMap[choice.rarity]
-          if (!cost) {
-            throw new Error(`Invalid shop rarity: ${choice.rarity}`)
-          }
-          const player = this.players[interaction.playerIndex]
-          if (player.score < cost) {
-            throw new Error('Not enough points for shop purchase')
-          }
-        }
-        break
-      }
-    }
+    validatePendingInteractionChoice(this, interaction, choice)
 
     const previousSnapshot = this.getSnapshot()
     this.pendingInteractions.shift()
     const actionEvents = []
-
-    switch (interaction.type) {
-      case 'architect': {
-        const cardId = choice.cardId
-        this.giveCardToPlayer(interaction.recipientPlayerIndex, cardId, actionEvents, 'architect')
-        actionEvents.push({
-          type: 'architect-resolved',
-          architect: this.players[interaction.architectPlayerIndex].name,
-          recipient: this.players[interaction.recipientPlayerIndex].name,
-          cardId,
-        })
-        break
-      }
-      case 'answer-42': {
-        const cardId = choice.cardId
-        this.giveCardToPlayer(interaction.playerIndex, cardId, actionEvents, 'answer-42')
-        actionEvents.push({
-          type: 'answer-42-resolved',
-          player: this.players[interaction.playerIndex].name,
-          cardId,
-        })
-        break
-      }
-      case 'hand-overflow': {
-        const discardId = choice.discardedCardId ?? choice.cardId
-        const player = this.players[interaction.playerIndex]
-        if (discardId === interaction.incomingCardId) {
-          actionEvents.push({
-            type: 'card-discarded',
-            player: player.name,
-            cardId: discardId,
-          })
-        } else {
-          const idx = player.hand.indexOf(discardId)
-          if (idx !== -1) {
-            player.hand.splice(idx, 1)
-          }
-          player.hand.push(interaction.incomingCardId)
-          actionEvents.push({
-            type: 'card-discarded',
-            player: player.name,
-            cardId: discardId,
-          })
-        }
-        break
-      }
-      case 'defensive-reaction': {
-        const victim = this.players[interaction.victimIndex]
-        if (choice.skip === true) {
-          actionEvents.push({
-            type: 'defensive-reaction-skipped',
-            player: victim.name,
-          })
-        } else {
-          const cardId = choice.cardId
-          const cardIdx = victim.hand.indexOf(cardId)
-          if (cardIdx !== -1) {
-            victim.hand.splice(cardIdx, 1)
-          }
-
-          if (cardId === 'bouclier') {
-            victim.checkpointHistory = [...interaction.checkpointHistoryBefore]
-            victim.score = victim.checkpointHistory.at(-1) ?? 0
-            victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
-            actionEvents.push({
-              type: 'shield-used',
-              player: victim.name,
-              restoredScore: victim.score,
-              soundId: 'rarity-rare',
-            })
-          } else if (cardId === 'parachute') {
-            victim.checkpointHistory = [...interaction.checkpointHistoryBefore]
-            victim.score = victim.checkpointHistory.at(-1) ?? 0
-            victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
-            victim.dropHalfGap()
-            actionEvents.push({
-              type: 'parachute-used',
-              player: victim.name,
-              score: victim.score,
-              soundId: 'rarity-rare',
-            })
-          } else if (cardId === 'miroir') {
-            actionEvents.push({
-              type: 'mirror-used',
-              player: victim.name,
-              soundId: 'mirror',
-            })
-            if (interaction.attackerIndex !== null && interaction.attackerIndex !== undefined) {
-              const attacker = this.players[interaction.attackerIndex]
-              const attackerFrom = attacker.score
-              const attackerCheckpointsBefore = [...attacker.checkpointHistory]
-              attacker.dropMultipleCheckpoints(1)
-              const attackerTo = attacker.score
-              if (attackerFrom !== attackerTo) {
-                actionEvents.push({
-                  type: 'downgrade',
-                  player: attacker.name,
-                  from: attackerFrom,
-                  to: attackerTo,
-                })
-                this.handleConsolation(interaction.attackerIndex, actionEvents, 'collision')
-                const attackerDefensive = attacker.hand.filter((id) =>
-                  ['bouclier', 'parachute'].includes(id)
-                )
-                if (attackerDefensive.length > 0) {
-                  this.pendingInteractions.push({
-                    type: 'defensive-reaction',
-                    victimIndex: interaction.attackerIndex,
-                    attackerIndex: null,
-                    from: attackerFrom,
-                    to: attackerTo,
-                    checkpointHistoryBefore: attackerCheckpointsBefore,
-                    availableCards: attackerDefensive,
-                  })
-                }
-
-                const isTempete = this.activeTableEvent?.id === 'tempete'
-                const isTreve = this.activeTableEvent?.id === 'treve'
-                const cascadeDropCount = isTempete ? 2 : 1
-                const checkpointsBeforeCascade = this.players.map((p) => [...p.checkpointHistory])
-                const cascades = applyCollisionChain(this.players, interaction.attackerIndex, {
-                  truce: isTreve,
-                  directDropCount: cascadeDropCount,
-                  cascadeDropCount,
-                })
-                for (const cascade of cascades) {
-                  actionEvents.push({
-                    type: 'downgrade',
-                    player: cascade.player,
-                    from: cascade.from,
-                    to: cascade.to,
-                  })
-                  this.handleConsolation(cascade.victimIndex, actionEvents, 'collision')
-                  const victim = this.players[cascade.victimIndex]
-                  const victimDefensive = victim.hand.filter((id) =>
-                    ['bouclier', 'parachute', 'miroir'].includes(id)
-                  )
-                  if (victimDefensive.length > 0) {
-                    this.pendingInteractions.push({
-                      type: 'defensive-reaction',
-                      victimIndex: cascade.victimIndex,
-                      attackerIndex: cascade.attackerIndex,
-                      from: cascade.from,
-                      to: cascade.to,
-                      checkpointHistoryBefore: checkpointsBeforeCascade[cascade.victimIndex],
-                      availableCards: victimDefensive,
-                    })
-                  }
-                }
-              }
-            }
-          }
-        }
-        break
-      }
-      case 'shop': {
-        const player = this.players[interaction.playerIndex]
-        if (choice.skip === true) {
-          actionEvents.push({
-            type: 'shop-skipped',
-            player: player.name,
-          })
-        } else {
-          const costMap = { common: 1000, rare: 2000, legendary: 4000 }
-          const cost = costMap[choice.rarity]
-          player.adjustScore(-cost)
-          const card = this.drawModeCardByRarity(choice.rarity)
-          if (card) {
-            this.giveCardToPlayer(interaction.playerIndex, card.id, actionEvents, 'shop')
-          }
-          actionEvents.push({
-            type: 'shop-purchased',
-            player: player.name,
-            rarity: choice.rarity,
-            cardId: card?.id,
-            cost,
-            soundId: 'shop',
-          })
-        }
-        break
-      }
-      default:
-        throw new Error(`Unknown pending interaction type: ${interaction.type}`)
-    }
+    applyPendingInteractionChoice(this, interaction, choice, actionEvents)
 
     this.events.push(...actionEvents)
     this.undoStack.push({
@@ -1878,148 +1354,28 @@ export class Game {
     return this.getSnapshot()
   }
 
-  getSnapshot() {
-    const winnerIndex = this.winner ? this.players.indexOf(this.winner) : null
+  getUndoHistory(limit = MAX_PERSISTED_UNDO) {
+    const safeLimit = Math.max(0, Math.floor(limit))
+    if (safeLimit === 0) return []
+    return this.undoStack.slice(-safeLimit).map((entry) => structuredClone(entry))
+  }
 
-    return {
-      targetScore: this.targetScore,
-      openingScore: this.openingScore,
-      mode: this.mode,
-      diceMode: this.diceMode,
-      diceTurn: this.diceTurn ? structuredClone(this.diceTurn) : null,
-      diceCarry: this.diceCarry ? structuredClone(this.diceCarry) : null,
-      diceBustCarry: this.diceBustCarry ? structuredClone(this.diceBustCarry) : null,
-      canUndoDiceCard: this.canUndoDiceCard(),
-      redZoneEnabled: this.modeConfig.redZoneEnabled,
-      redZoneThreshold: this.modeConfig.redZoneThreshold,
-      shopEnabled: this.modeConfig.shopEnabled,
-      handLimit: this.modeConfig.handLimit,
-      currentPlayerIndex: this.currentPlayerIndex,
-      players: this.players.map((player) => player.toSnapshot()),
-      winnerIndex,
-      events: this.events.map((event) => ({ ...event })),
-      crossedGlobalTiers: [...this.crossedGlobalTiers],
-      crownHolderIndex: this.crownHolderIndex,
-      crownBountyAvailable: this.crownBountyAvailable,
-      activeTableEvent: this.activeTableEvent ? { ...this.activeTableEvent } : null,
-      turnDirection: this.turnDirection,
-      turnsPlayedInRound: this.turnsPlayedInRound,
-      tableRoundCount: this.tableRoundCount,
-      firstBloodAwarded: this.firstBloodAwarded,
-      coupDeclatAwarded: this.coupDeclatAwarded,
-      lastPlayedCardId: this.lastPlayedCardId,
-      lastTurnWasBust: this.lastTurnWasBust,
-      welcomeCardGivenTo: [...this.welcomeCardGivenTo],
-      activeTurnModifiers: {
-        ...this.activeTurnModifiers,
-        declarativeCards: [...this.activeTurnModifiers.declarativeCards],
-      },
-      activeBets: this.activeBets.map((b) => ({ ...b })),
-      activeDuels: this.activeDuels.map((d) => ({ ...d })),
-      activeTaxCollector: this.activeTaxCollector ? { ...this.activeTaxCollector } : null,
-      bombState: this.bombState ? { ...this.bombState } : null,
-      pendingInteractions: this.pendingInteractions.map((pi) => ({
-        ...pi,
-        choices: pi.choices ? [...pi.choices] : undefined,
-        availableCards: pi.availableCards ? [...pi.availableCards] : undefined,
-        checkpointHistoryBefore: pi.checkpointHistoryBefore
-          ? [...pi.checkpointHistoryBefore]
-          : undefined,
-      })),
-      pendingInteraction: this.pendingInteractions[0] ?? null,
-      discoveredIds: [...this.discoveredIds],
+  restoreUndoHistory(entries) {
+    if (!Array.isArray(entries)) {
+      this.undoStack = []
+      return
     }
+    this.undoStack = entries
+      .filter((entry) => entry && typeof entry === 'object' && entry.previousSnapshot)
+      .slice(-MAX_PERSISTED_UNDO)
+      .map((entry) => structuredClone(entry))
+  }
+
+  getSnapshot() {
+    return serializeGame(this)
   }
 
   static fromSnapshot(snapshot) {
-    if (!snapshot || typeof snapshot !== 'object') {
-      throw new Error('Snapshot must be an object')
-    }
-
-    if (!Array.isArray(snapshot.players) || snapshot.players.length < 2) {
-      throw new Error('Snapshot must contain at least 2 players')
-    }
-
-    const playerNames = snapshot.players.map((player) => player.name)
-    const game = new Game(playerNames, {
-      mode: snapshot.mode,
-      targetScore: snapshot.targetScore,
-      openingScore: snapshot.openingScore,
-      redZoneEnabled: snapshot.redZoneEnabled,
-      shopEnabled: snapshot.shopEnabled,
-    })
-
-    if (snapshot.diceMode === 'virtual') {
-      game.setDiceMode('virtual')
-      game.diceTurn = restoreDiceTurn(snapshot.diceTurn)
-      if (snapshot.diceCarry) {
-        newDiceTurn(snapshot.diceCarry)
-        game.diceCarry = structuredClone(snapshot.diceCarry)
-      }
-      if (snapshot.diceBustCarry) {
-        newDiceTurn(snapshot.diceBustCarry)
-        game.diceBustCarry = structuredClone(snapshot.diceBustCarry)
-      }
-    }
-    game.currentPlayerIndex = snapshot.currentPlayerIndex
-
-    for (const [index, playerSnapshot] of snapshot.players.entries()) {
-      game.players[index] = PlayerState.fromSnapshot(playerSnapshot)
-    }
-
-    game.winner = snapshot.winnerIndex === null ? null : game.players[snapshot.winnerIndex]
-    game.events = Array.isArray(snapshot.events)
-      ? snapshot.events.map((event) => ({ ...event }))
-      : []
-
-    game.crossedGlobalTiers = Array.isArray(snapshot.crossedGlobalTiers)
-      ? [...snapshot.crossedGlobalTiers]
-      : []
-    game.crownHolderIndex = snapshot.crownHolderIndex ?? null
-    game.crownBountyAvailable = Boolean(snapshot.crownBountyAvailable)
-    game.activeTableEvent = snapshot.activeTableEvent ? { ...snapshot.activeTableEvent } : null
-    game.turnDirection = snapshot.turnDirection ?? 1
-    game.turnsPlayedInRound = snapshot.turnsPlayedInRound ?? 0
-    game.tableRoundCount = snapshot.tableRoundCount ?? 0
-    game.firstBloodAwarded = Boolean(snapshot.firstBloodAwarded)
-    game.coupDeclatAwarded = Boolean(snapshot.coupDeclatAwarded)
-    game.lastPlayedCardId = snapshot.lastPlayedCardId ?? null
-    game.lastTurnWasBust = Boolean(snapshot.lastTurnWasBust)
-    game.activeTurnModifiers = snapshot.activeTurnModifiers
-      ? {
-          ...snapshot.activeTurnModifiers,
-          declarativeCards: Array.isArray(snapshot.activeTurnModifiers.declarativeCards)
-            ? [...snapshot.activeTurnModifiers.declarativeCards]
-            : [],
-        }
-      : game.createDefaultTurnModifiers()
-    game.activeBets = Array.isArray(snapshot.activeBets)
-      ? snapshot.activeBets.map((b) => ({ ...b }))
-      : []
-    game.activeDuels = Array.isArray(snapshot.activeDuels)
-      ? snapshot.activeDuels.map((d) => ({ ...d }))
-      : []
-    game.activeTaxCollector = snapshot.activeTaxCollector
-      ? { ...snapshot.activeTaxCollector }
-      : null
-    game.bombState = snapshot.bombState ? { ...snapshot.bombState } : null
-    game.pendingInteractions = Array.isArray(snapshot.pendingInteractions)
-      ? snapshot.pendingInteractions.map((pi) => ({
-          ...pi,
-          choices: pi.choices ? [...pi.choices] : undefined,
-          availableCards: pi.availableCards ? [...pi.availableCards] : undefined,
-          checkpointHistoryBefore: pi.checkpointHistoryBefore
-            ? [...pi.checkpointHistoryBefore]
-            : undefined,
-        }))
-      : snapshot.pendingInteraction
-        ? [{ ...snapshot.pendingInteraction }]
-        : []
-    game.discoveredIds = Array.isArray(snapshot.discoveredIds) ? [...snapshot.discoveredIds] : []
-    game.welcomeCardGivenTo = Array.isArray(snapshot.welcomeCardGivenTo)
-      ? [...snapshot.welcomeCardGivenTo]
-      : []
-
-    return game
+    return deserializeGame(Game, snapshot)
   }
 }

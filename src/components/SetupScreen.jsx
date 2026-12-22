@@ -3,6 +3,9 @@ import { loadLastPlayers, saveLastPlayers } from '../storage/storage.js'
 
 const MIN_PLAYERS = 2
 
+export const ANDROID_APK_URL =
+  'https://github.com/doubleface/centmille/releases/latest/download/centmille.apk'
+
 export const isStandaloneApp = () =>
   document.referrer.startsWith('android-app://') ||
   window.navigator.standalone === true ||
@@ -225,8 +228,9 @@ export const SetupScreen = ({
       {!isStandaloneApp() ? (
         <div className="apk-download">
           <a
-            href="./centmille.apk"
+            href={ANDROID_APK_URL}
             download="centmille.apk"
+            rel="noopener noreferrer"
             className="apk-download__link"
             data-testid="apk-download-link"
           >

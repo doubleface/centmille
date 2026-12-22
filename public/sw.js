@@ -1,8 +1,26 @@
-const CACHE_NAME = 'centmille-v12'
-const CORE_ASSETS = ['./manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png']
+const CACHE_NAME = '__SW_CACHE_NAME__'
+const CORE_ASSETS = [
+  './manifest.webmanifest',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './fonts/caveat-latin.woff2',
+  './fonts/caveat-latin-ext.woff2',
+  './fonts/kalam-400-latin.woff2',
+  './fonts/kalam-400-latin-ext.woff2',
+  './fonts/kalam-700-latin.woff2',
+  './fonts/kalam-700-latin-ext.woff2',
+]
 const MATCH_OPTIONS = { ignoreSearch: true, ignoreVary: true }
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+})
+
 self.addEventListener('install', (event) => {
+  const isFirstInstall = !self.registration.active
   event.waitUntil(
     caches
       .open(CACHE_NAME)
@@ -12,7 +30,10 @@ self.addEventListener('install', (event) => {
           await cache.add('./')
         }
       })
-      .then(() => self.skipWaiting())
+      .then(() => {
+        if (isFirstInstall) return self.skipWaiting()
+        return undefined
+      })
   )
 })
 

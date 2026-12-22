@@ -11,6 +11,7 @@ import { formatGameError } from './game/errorMessages.js'
 import { buildFeedEntries } from './game/eventFeed.js'
 import { resolveGameMode } from './game/GameMode.js'
 import { useGame } from './hooks/useGame.js'
+import { SW_UPDATE_EVENT } from './pwa/cacheVersion.js'
 import soundPlayer, { playSound } from './sound/soundPlayer.js'
 
 export const preloadCardImages = (cards = CARDS, onProgress = null) => {
@@ -197,6 +198,7 @@ export const App = () => {
   const [isRulesOpen, setIsRulesOpen] = useState(false)
   const [isLogOpen, setIsLogOpen] = useState(false)
   const [recentFeed, setRecentFeed] = useState([])
+  const [swUpdateHandler, setSwUpdateHandler] = useState(null)
   const [isMuted, setIsMuted] = useState(() => soundPlayer.isMuted())
   const [preloadStatus, setPreloadStatus] = useState(() => ({
     loaded: 0,
@@ -208,6 +210,17 @@ export const App = () => {
   useEffect(() => {
     const timer = setTimeout(preloadCardImages, 500, CARDS, setPreloadStatus)
     return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    const handleSwUpdate = (event) => {
+      const applyUpdate = event?.detail?.applyUpdate
+      if (typeof applyUpdate === 'function') {
+        setSwUpdateHandler(() => applyUpdate)
+      }
+    }
+    window.addEventListener(SW_UPDATE_EVENT, handleSwUpdate)
+    return () => window.removeEventListener(SW_UPDATE_EVENT, handleSwUpdate)
   }, [])
 
   const {
@@ -437,6 +450,30 @@ export const App = () => {
 
   return (
     <main>
+      {swUpdateHandler ? (
+        <div className="pwa-update-banner" data-testid="pwa-update-banner" role="status">
+          <span>✨ Nouvelle version disponible.</span>
+          <div className="pwa-update-banner__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              data-testid="pwa-update-reload"
+              onClick={() => swUpdateHandler()}
+            >
+              Recharger
+            </button>
+            <button
+              type="button"
+              className="event-feed-banner__close"
+              data-testid="pwa-update-dismiss"
+              aria-label="Fermer la bannière de mise à jour"
+              onClick={() => setSwUpdateHandler(null)}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      ) : null}
       {!hasGame ? (
         <SetupScreen
           onStart={handleStart}
@@ -484,8 +521,14 @@ export const App = () => {
           openingScore={snapshot?.openingScore ?? 500}
           targetScore={snapshot?.targetScore ?? 10000}
           onSetDiceMode={setDiceMode ? (value) => handleDiceAction(() => setDiceMode(value)) : null}
-          onRollDice={(options) => handleDiceAction(() => rollDice(options))}
-          onFinishDiceTurn={() => handleDiceAction(finishDiceTurn)}
+          onRollDice={(options) =>
+            handleDiceAction(() => {
+              const events = rollDice(options)
+              playSound('dice-roll')
+              return events
+            })
+          }
+          onFinishDiceTurn={(turnOptions) => handleDiceAction(() => finishDiceTurn(turnOptions))}
           diceLocked={Boolean(
             winner ||
               revealQueue.length > 0 ||

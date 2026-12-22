@@ -143,5 +143,12 @@ describe('GrimoireModal', () => {
     fireEvent.click(screen.getByTestId('grimoire-reset'))
     fireEvent.click(screen.getByTestId('grimoire-reset-confirm'))
     expect(onResetGrimoire).toHaveBeenCalledTimes(1)
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    const onClose = vi.fn()
+    render(<GrimoireModal isOpen={true} discoveredIds={[]} onClose={onClose} />)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

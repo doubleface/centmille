@@ -1,6 +1,8 @@
 import { buildFullLogEntries } from '../game/eventFeed.js'
+import { useModalA11y } from '../hooks/useModalA11y.js'
 
 export function EventLogModal({ isOpen = false, events = [], onClose }) {
+  const dialogRef = useModalA11y({ isOpen, onClose })
   if (!isOpen) return null
 
   const entries = buildFullLogEntries(events)
@@ -8,10 +10,12 @@ export function EventLogModal({ isOpen = false, events = [], onClose }) {
   return (
     <div className="modal-overlay" data-testid="event-log-modal">
       <div
+        ref={dialogRef}
         className="grimoire-modal"
         role="dialog"
         aria-modal="true"
         aria-label="Journal de partie"
+        tabIndex={-1}
       >
         <div className="grimoire-modal__header">
           <h2 className="grimoire-modal__title">🗒️ Journal de partie</h2>

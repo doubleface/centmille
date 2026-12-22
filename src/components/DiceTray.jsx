@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { diceStopReason, diceToRoll, diceTurnScore, newDiceTurn } from '../game/DiceTurn.js'
 
 const PIP_POSITIONS = {
@@ -46,16 +46,49 @@ export const DiceTray = ({
   onFinish,
   isLocked,
   errorMessage,
+  bombHolder = false,
+  players = [],
+  currentPlayerIndex = 0,
 }) => {
+  const [selectedBombTarget, setSelectedBombTarget] = useState(null)
   const effectiveScore = diceTurnScore(turn, activeTurnModifiers)
-  const cardFailure =
+  const isContratFailure =
     turn.phase === 'playing' &&
-    (activeTurnModifiers.contratTarget != null && turn.total !== activeTurnModifiers.contratTarget
-      ? `Contrat : le cumul doit atteindre exactement ${activeTurnModifiers.contratTarget} points.`
-      : activeTurnModifiers.toutOuRien && turn.total < 1000
-        ? 'Tout ou Rien : il faut au moins 1000 points, sinon deux bâtons.'
-        : null)
+    activeTurnModifiers.contratTarget != null &&
+    turn.total !== activeTurnModifiers.contratTarget
+  const isToutOuRienFailure =
+    turn.phase === 'playing' && Boolean(activeTurnModifiers.toutOuRien && turn.total < 1000)
+  const isCursedFailure =
+    turn.phase === 'playing' && Boolean(player?.status?.cursed && turn.total < 500)
+  const cardFailure = isContratFailure
+    ? `Contrat : le cumul doit atteindre exactement ${activeTurnModifiers.contratTarget} points.`
+    : isToutOuRienFailure
+      ? 'Tout ou Rien : il faut au moins 1000 points, sinon deux bâtons.'
+      : isCursedFailure
+        ? 'Malédiction : il faut au moins 500 points, sinon ce tour compte comme un échec.'
+        : null
   const overshoots = player.score + effectiveScore > targetScore
+
+  const targetCandidates = players
+    .map((candidate, index) => ({
+      index,
+      name: typeof candidate === 'string' ? candidate : (candidate?.name ?? `Joueur ${index + 1}`),
+    }))
+    .filter((entry) => entry.index !== currentPlayerIndex)
+
+  const effectiveBombTargetIndex =
+    selectedBombTarget !== null && targetCandidates.some((c) => c.index === selectedBombTarget)
+      ? selectedBombTarget
+      : (targetCandidates[0]?.index ?? null)
+
+  const shouldShowBombPicker =
+    bombHolder &&
+    turn.phase === 'playing' &&
+    !overshoots &&
+    !cardFailure &&
+    effectiveScore >= 1000 &&
+    targetCandidates.length > 0
+
   const actionRef = useRef(null)
   // Garder un point d’entrée clavier quand la relance cède la place à la confirmation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refocus primary action when turn state changes
@@ -70,6 +103,20 @@ export const DiceTray = ({
   const bust = turn.phase === 'bust'
   const result = turn.lastResult
   const reason = diceStopReason(turn, player, openingScore, activeTurnModifiers)
+  const lastRollIndices = Array.isArray(turn.lastRollIndices) ? turn.lastRollIndices : []
+  const finishButtonLabel = !cardFailure
+    ? 'Arrêter et marquer'
+    : isCursedFailure && !isContratFailure && !isToutOuRienFailure
+      ? 'Confirmer l’échec (malédiction)'
+      : 'Confirmer l’échec (carte)'
+
+  const handleFinish = () => {
+    if (shouldShowBombPicker && effectiveBombTargetIndex !== null) {
+      onFinish({ bombTargetIndex: effectiveBombTargetIndex })
+    } else {
+      onFinish()
+    }
+  }
 
   return (
     <section className="turn dice-tray" aria-label="Plateau de dés virtuels">
@@ -78,30 +125,41 @@ export const DiceTray = ({
         {!player.hasOpened ? <span className="label-tag">ouverture {openingScore}</span> : null}
       </p>
       <p className="dice-tray__hint">Dés marquants gardés automatiquement.</p>
-      <ol className="dice-tray__dice" aria-label="Résultats des dés">
-        {turn.dice.map((die, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: dice slots represent fixed positions
-          <li key={index} className={`dice-tray__die${die.kept ? ' dice-tray__die--kept' : ''}`}>
-            <svg
-              className="dice-tray__face"
-              viewBox="0 0 40 40"
-              width="44"
-              height="44"
-              role="img"
-              aria-label={`Dé ${index + 1} : ${die.face ?? 'non lancé'}, ${die.kept ? 'gardé, bloqué jusqu’à main pleine' : 'libre'}`}
+      <ol
+        className={`dice-tray__dice${turn.diceCount === 6 ? ' dice-tray__dice--six' : ''}`}
+        aria-label="Résultats des dés"
+      >
+        {turn.dice.map((die, index) => {
+          const wasRolled = lastRollIndices.includes(index)
+          const faceKey = `${index}-${wasRolled ? turn.rolls.length : 0}`
+          return (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: dice slots represent fixed positions
+              key={index}
+              className={`dice-tray__die${die.kept ? ' dice-tray__die--kept' : ''}${wasRolled ? ' dice-tray__die--rolled' : ''}`}
             >
-              {(PIP_POSITIONS[die.face] ?? []).map(([x, y]) => (
-                <circle key={`${x}-${y}`} cx={x} cy={y} r="3.5" fill="currentColor" />
-              ))}
-              {die.face === null ? (
-                <text x="20" y="25" textAnchor="middle">
-                  —
-                </text>
-              ) : null}
-            </svg>
-            <small>{die.kept ? 'Gardé' : 'Libre'}</small>
-          </li>
-        ))}
+              <svg
+                key={faceKey}
+                className="dice-tray__face"
+                viewBox="0 0 40 40"
+                width="44"
+                height="44"
+                role="img"
+                aria-label={`Dé ${index + 1} : ${die.face ?? 'non lancé'}, ${die.kept ? 'gardé, bloqué jusqu’à main pleine' : 'libre'}`}
+              >
+                {(PIP_POSITIONS[die.face] ?? []).map(([x, y]) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r="3.5" fill="currentColor" />
+                ))}
+                {die.face === null ? (
+                  <text x="20" y="25" textAnchor="middle">
+                    —
+                  </text>
+                ) : null}
+              </svg>
+              <small>{die.kept ? 'Gardé' : 'Libre'}</small>
+            </li>
+          )
+        })}
       </ol>
       <div role="status" aria-live="polite" aria-atomic="true">
         <div className="dice-tray__totals">
@@ -143,6 +201,26 @@ export const DiceTray = ({
           </p>
         ) : null}
       </div>
+      {shouldShowBombPicker ? (
+        <div className="turn__bomb-target">
+          <label htmlFor="dice-bomb-target-select" className="turn__score-label">
+            Transmettre la bombe à :
+          </label>
+          <select
+            id="dice-bomb-target-select"
+            data-testid="dice-bomb-target-select"
+            className="turn__select"
+            value={effectiveBombTargetIndex ?? ''}
+            onChange={(event) => setSelectedBombTarget(Number(event.target.value))}
+          >
+            {targetCandidates.map((candidate) => (
+              <option key={candidate.index} value={candidate.index}>
+                {candidate.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       {errorMessage ? (
         <p className="turn__error" role="alert">
           {errorMessage}
@@ -179,11 +257,11 @@ export const DiceTray = ({
             <button
               type="button"
               className="btn btn--ghost"
-              onClick={onFinish}
+              onClick={handleFinish}
               disabled={isLocked || Boolean(reason)}
               aria-describedby={reason ? 'dice-stop-reason' : undefined}
             >
-              {cardFailure ? 'Confirmer l’échec (carte)' : 'Arrêter et marquer'}
+              {finishButtonLabel}
             </button>
           </>
         ) : (
@@ -191,7 +269,7 @@ export const DiceTray = ({
             ref={actionRef}
             type="button"
             className="btn btn--danger"
-            onClick={onFinish}
+            onClick={handleFinish}
             disabled={isLocked}
           >
             {overshoots ? 'Confirmer l’échec (dépassement)' : 'Confirmer la broucouille'}

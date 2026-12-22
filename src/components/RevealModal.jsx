@@ -4,6 +4,7 @@ import { findCard, getCardDescriptions } from '../game/cardsCatalog.js'
 import { resolveGameMode } from '../game/GameMode.js'
 import { MAGIC_NUMBERS } from '../game/magicNumbers.js'
 import { findTableEvent } from '../game/tableEvents.js'
+import { useModalA11y } from '../hooks/useModalA11y.js'
 
 function CardThumbnail({ image, alt, emoji }) {
   const [hasError, setHasError] = useState(false)
@@ -180,7 +181,19 @@ export function RevealModal({
   mode = 'cent-mille',
   modeConfig = null,
 }) {
-  if (!revealEvent && !pendingInteraction) {
+  const isOpen = Boolean(revealEvent || pendingInteraction)
+  const dialogRef = useModalA11y({
+    isOpen,
+    onClose: revealEvent ? onDismissReveal : null,
+  })
+  const dialogProps = {
+    ref: dialogRef,
+    role: 'dialog',
+    'aria-modal': true,
+    tabIndex: -1,
+  }
+
+  if (!isOpen) {
     return null
   }
 
@@ -191,7 +204,7 @@ export function RevealModal({
     const content = resolveRevealContent(revealEvent, config)
     return (
       <div className="modal-overlay" data-testid="reveal-modal">
-        <div className="reveal-card">
+        <div className="reveal-card" {...dialogProps}>
           {revealEvent.firstDiscovery && (
             <div className="reveal-modal__badge" data-testid="reveal-discovery-badge">
               ✨ NOUVELLE DÉCOUVERTE !
@@ -237,7 +250,7 @@ export function RevealModal({
 
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
-          <div className="reveal-card reveal-card--architect">
+          <div className="reveal-card reveal-card--architect" {...dialogProps}>
             <h2 className="reveal-card__title">🏗️ Privilège de l'Architecte</h2>
 
             <div className="reveal-card__media">
@@ -281,7 +294,7 @@ export function RevealModal({
     case 'answer-42': {
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
-          <div className="reveal-card">
+          <div className="reveal-card" {...dialogProps}>
             <h2 className="reveal-card__title">🌌 La Grande Réponse (42 000)</h2>
             <p className="reveal-card__description">
               🌌 La Grande Réponse (42 000) : choisissez 1 carte à garder parmi ces 2
@@ -320,7 +333,7 @@ export function RevealModal({
       const handLimit = config?.handLimit ?? 3
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
-          <div className="reveal-card">
+          <div className="reveal-card" {...dialogProps}>
             <h2 className="reveal-card__title">✋ Main pleine</h2>
             <p className="reveal-card__description">
               Main pleine (max {handLimit} cartes) : choisissez quelle carte défausser
@@ -360,7 +373,7 @@ export function RevealModal({
 
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
-          <div className="reveal-card">
+          <div className="reveal-card" {...dialogProps}>
             <h2 className="reveal-card__title">🛡️ Réaction défensive</h2>
             <p className="reveal-card__description">
               {victimName} chute de {pendingInteraction.from} à {pendingInteraction.to} points.
@@ -402,7 +415,7 @@ export function RevealModal({
 
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
-          <div className="reveal-card">
+          <div className="reveal-card" {...dialogProps}>
             <h2 className="reveal-card__title">🛒 Boutique du palier {pendingInteraction.tier}</h2>
             <p className="reveal-card__description">
               🛒 Boutique du palier {pendingInteraction.tier} pour {buyerName} (score: {buyerScore})

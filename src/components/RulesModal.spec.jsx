@@ -26,6 +26,9 @@ describe('RulesModal', () => {
 
     fireEvent.click(screen.getByTestId('rules-close'))
     expect(onClose).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('renders bonus specifics for dix-mille-bonus and cent-mille modes', () => {

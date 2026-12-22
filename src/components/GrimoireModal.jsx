@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ACHIEVEMENTS } from '../game/achievements.js'
 import { CARDS, getCardDescriptions } from '../game/cardsCatalog.js'
 import { resolveGameMode } from '../game/GameMode.js'
 import { getMagicNumbersForMode } from '../game/magicNumbers.js'
 import { TABLE_EVENTS } from '../game/tableEvents.js'
+import { useModalA11y } from '../hooks/useModalA11y.js'
 
 function CardThumbnail({ image, alt, emoji }) {
   const [hasError, setHasError] = useState(false)
@@ -30,6 +31,11 @@ export function GrimoireModal({
   onResetGrimoire = null,
 }) {
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const handleClose = useCallback(() => {
+    setConfirmingReset(false)
+    onClose?.()
+  }, [onClose])
+  const dialogRef = useModalA11y({ isOpen, onClose: handleClose })
 
   if (!isOpen) return null
 
@@ -71,14 +77,21 @@ export function GrimoireModal({
 
   return (
     <div className="modal-overlay" data-testid="grimoire-modal">
-      <div className="grimoire-modal">
+      <div
+        ref={dialogRef}
+        className="grimoire-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Le Grimoire"
+        tabIndex={-1}
+      >
         <div className="grimoire-modal__header">
           <h2 className="grimoire-modal__title">📖 Le Grimoire</h2>
           <button
             type="button"
             className="grimoire-modal__close"
             data-testid="grimoire-close"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fermer le grimoire"
           >
             ✕

@@ -201,6 +201,9 @@ export const GameScreen = ({
           onFinish={onFinishDiceTurn}
           isLocked={diceLocked || Boolean(collisionReview)}
           errorMessage={errorMessage}
+          bombHolder={bombState?.holderIndex === currentPlayerIndex}
+          players={playerStates}
+          currentPlayerIndex={currentPlayerIndex}
         />
       ) : (
         <ScoreInput

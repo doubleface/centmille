@@ -21,6 +21,9 @@ describe('EventLogModal', () => {
     expect(screen.getByTestId('event-log-empty')).toBeTruthy()
     fireEvent.click(screen.getByTestId('event-log-close'))
     expect(onClose).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('displays formatted events from most recent to oldest', () => {

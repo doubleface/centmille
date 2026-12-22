@@ -218,4 +218,28 @@ describe('useGame', () => {
     const restored = renderHook(() => useGame())
     expect(restored.result.current.grimoireIds).toContain('card:bouclier')
   })
+
+  it('restores undo history after reload so undo remains available', () => {
+    const { result, unmount } = renderHook(() => useGame())
+
+    act(() => {
+      result.current.startGame(['Alice', 'Bob'])
+    })
+    act(() => {
+      result.current.recordTurn(500)
+    })
+    act(() => {
+      result.current.recordTurn(600)
+    })
+    unmount()
+
+    const restored = renderHook(() => useGame())
+    expect(restored.result.current.snapshot?.players[1].score).toBe(600)
+
+    act(() => {
+      restored.result.current.undoLastEvent()
+    })
+    expect(restored.result.current.snapshot?.players[1].score).toBe(0)
+    expect(restored.result.current.snapshot?.players[0].score).toBe(500)
+  })
 })

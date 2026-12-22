@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
+import { SW_UPDATE_EVENT } from './pwa/cacheVersion.js'
 import soundPlayer from './sound/soundPlayer.js'
 
 const mockRecordTurn = vi.fn()
@@ -623,5 +624,22 @@ describe('App Cent Mille integration', () => {
       redZoneEnabled: false,
       shopEnabled: true,
     })
+  })
+
+  it('shows PWA update banner on SW_UPDATE_EVENT and triggers reload or dismiss', () => {
+    activeSnapshot = null
+    const applyUpdate = vi.fn()
+    render(<App />)
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(SW_UPDATE_EVENT, { detail: { applyUpdate } }))
+    })
+    expect(screen.getByTestId('pwa-update-banner')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('pwa-update-reload'))
+    expect(applyUpdate).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByTestId('pwa-update-dismiss'))
+    expect(screen.queryByTestId('pwa-update-banner')).toBeNull()
   })
 })

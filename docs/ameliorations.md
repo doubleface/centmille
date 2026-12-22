@@ -25,14 +25,14 @@ Liste issue de la revue complète du dépôt, découpée en 3 lots.
 
 ## Lot 3 — Dés virtuels, PWA & fond technique
 
-- [ ] **Animation & sons de lancer (`DiceTray`, `sounds.js`)** : brève animation (respectant `prefers-reduced-motion`) et son synthétisé lors du lancer de dés.
-- [ ] **Grille 6 dés (`Sixième Sens`)** : adapter `grid-template-columns` dans `sheet.css` pour éviter un 6e dé orphelin sur une deuxième ligne.
-- [ ] **Cible de la Bombe en dés virtuels** : ajouter le sélecteur de destinataire dans `DiceTray.jsx`.
-- [ ] **Avertissement Malédiction dans `DiceTray.jsx`** : prévenir le joueur maudit avant validation si le cumul est `< 500` pts.
-- [ ] **Option « Garde manuelle des dés »** : permettre de ne garder qu'une partie des 1 / 5 pour relancer davantage de dés.
-- [ ] **Découper `Game.js`** : extraire `cardEffects.js`, `pendingInteractions.js`, `gameSnapshot.js`.
-- [ ] **Polices hors-ligne** : auto-héberger `Caveat` et `Kalam` (WOFF2 dans `public/`) pour conserver la typographie sans réseau.
-- [ ] **Source unique de version de cache SW** : supprimer la duplication `'centmille-v12'` entre `public/sw.js` et `src/main.jsx`, et proposer une bannière « Nouvelle version prête — Recharger ».
-- [ ] **APK hors git** : publier `centmille.apk` via les GitHub Releases plutôt que dans `public/`.
-- [ ] **Accessibilité des modales** : `role="dialog"`, `aria-modal="true"`, fermeture via `Escape` et restauration du focus dans `RevealModal` et `GrimoireModal`.
-- [ ] **Persistance partielle d'`undoStack`** : sauvegarder les derniers états d'annulation dans `localStorage` pour conserver *Annuler* après rechargement.
+- [x] **Animation & sons de lancer (`DiceTray`, `sounds.js`)** : brève animation (respectant `prefers-reduced-motion`) et son synthétisé lors du lancer de dés.
+- [x] **Grille 6 dés (`Sixième Sens`)** : adapter `grid-template-columns` dans `sheet.css` pour éviter un 6e dé orphelin sur une deuxième ligne.
+- [x] **Cible de la Bombe en dés virtuels** : ajouter le sélecteur de destinataire dans `DiceTray.jsx`.
+- [x] **Avertissement Malédiction dans `DiceTray.jsx`** : prévenir le joueur maudit avant validation si le cumul est `< 500` pts.
+- [-] **Option « Garde manuelle des dés »** : non retenue (garde automatique conservée).
+- [x] **Découper `Game.js`** : extraire `cardEffects.js`, `pendingInteractions.js`, `gameSnapshot.js`.
+- [x] **Polices hors-ligne** : auto-héberger `Caveat` et `Kalam` (WOFF2 dans `public/`) pour conserver la typographie sans réseau.
+- [x] **Source unique de version de cache SW** : supprimer la duplication `'centmille-v12'` entre `public/sw.js` et `src/main.jsx`, et proposer une bannière « Nouvelle version prête — Recharger ».
+- [x] **APK hors git** : publier `centmille.apk` via les GitHub Releases plutôt que dans `public/`.
+- [x] **Accessibilité des modales** : `role="dialog"`, `aria-modal="true"`, fermeture via `Escape` et restauration du focus dans `RevealModal` et `GrimoireModal` (ainsi que `RulesModal` et `EventLogModal`).
+- [x] **Persistance partielle d'`undoStack`** : sauvegarder les derniers états d'annulation dans `localStorage` pour conserver *Annuler* après rechargement.

@@ -10,7 +10,7 @@ const getStorage = () => {
   return window.localStorage
 }
 
-export const makeManualSavePayload = (snapshot) => ({
+export const makeManualSavePayload = (snapshot, undoStack = []) => ({
   metadata: {
     formatVersion: 2,
     mode: 'manual',
@@ -19,6 +19,7 @@ export const makeManualSavePayload = (snapshot) => ({
     source: 'web',
   },
   snapshot,
+  undoStack: Array.isArray(undoStack) ? undoStack : [],
 })
 
 export const loadCurrentGame = () => {
@@ -43,14 +44,19 @@ export const loadCurrentGame = () => {
   }
 }
 
-export const saveCurrentGame = (snapshot) => {
+export const saveCurrentGame = (snapshot, undoStack = []) => {
   const storage = getStorage()
   if (!storage) return null
 
-  const payload = makeManualSavePayload(snapshot)
-  storage.setItem(STORAGE_KEY, JSON.stringify(payload))
-
-  return payload
+  const payload = makeManualSavePayload(snapshot, undoStack)
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    return payload
+  } catch {
+    const fallbackPayload = makeManualSavePayload(snapshot, [])
+    storage.setItem(STORAGE_KEY, JSON.stringify(fallbackPayload))
+    return fallbackPayload
+  }
 }
 
 export const clearCurrentGame = () => {

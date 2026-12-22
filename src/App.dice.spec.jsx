@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
 import { Game } from './game/Game.js'
+import soundPlayer from './sound/soundPlayer.js'
 import { loadCurrentGame, saveCurrentGame } from './storage/storage.js'
 
 let random
@@ -739,5 +740,15 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
 
     fireEvent.click(screen.getByRole('radio', { name: 'Virtuels' }))
     expect(saved().diceMode).toBe('physical')
+  })
+
+  it('joue le son dice-roll lors d’un lancer virtuel réussi', () => {
+    const playSpy = vi.spyOn(soundPlayer, 'play').mockReturnValue(true)
+    const game = new Game(['Alice', 'Bob'])
+    game.setDiceMode('virtual')
+    mountGame(game)
+    seed([1, 2, 3, 4, 5])
+    click('Lancer les 5 dés')
+    expect(playSpy).toHaveBeenCalledWith('dice-roll', undefined)
   })
 })

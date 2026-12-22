@@ -42,6 +42,20 @@ describe('RevealModal', () => {
       expect(onDismissReveal).toHaveBeenCalled()
     })
 
+    it('renders dialog a11y attributes and dismisses revealEvent on Escape', () => {
+      const onDismissReveal = vi.fn()
+      render(
+        <RevealModal
+          revealEvent={{ type: 'card-drawn', player: 'Alice', cardId: 'bouclier' }}
+          onDismissReveal={onDismissReveal}
+        />
+      )
+      const dialog = screen.getByRole('dialog')
+      expect(dialog.getAttribute('aria-modal')).toBe('true')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onDismissReveal).toHaveBeenCalledTimes(1)
+    })
+
     it('falls back to emoji if thumbnail fails to load', () => {
       const revealEvent = {
         type: 'card-drawn',

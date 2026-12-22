@@ -99,4 +99,27 @@ describe('web storage', () => {
     window.localStorage.setItem(LAST_PLAYERS_STORAGE_KEY, JSON.stringify(['Alice', '  ']))
     expect(loadLastPlayers()).toBeNull()
   })
+
+  it('persists undoStack alongside snapshot and falls back without undoStack on quota error', () => {
+    const snapshot = { players: [{ name: 'Alice' }, { name: 'Bob' }] }
+    const undoStack = [{ previousSnapshot: { players: [{ name: 'Alice' }, { name: 'Bob' }] } }]
+    const saved = saveCurrentGame(snapshot, undoStack)
+    expect(saved?.undoStack).toEqual(undoStack)
+    expect(loadCurrentGame()?.undoStack).toEqual(undoStack)
+
+    const origSetItem = Storage.prototype.setItem
+    let calls = 0
+    Storage.prototype.setItem = function setItem(key, value) {
+      calls += 1
+      if (calls === 1) throw new Error('QuotaExceededError')
+      return origSetItem.call(this, key, value)
+    }
+    try {
+      const fallback = saveCurrentGame(snapshot, undoStack)
+      expect(fallback?.undoStack).toEqual([])
+      expect(loadCurrentGame()?.snapshot).toEqual(snapshot)
+    } finally {
+      Storage.prototype.setItem = origSetItem
+    }
+  })
 })
