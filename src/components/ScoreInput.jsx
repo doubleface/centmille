@@ -71,7 +71,20 @@ export const ScoreInput = ({
     bombHolder && isScoreInteger && turnScore >= 1000 && players.length > 1
 
   const preview = useMemo(() => {
-    if (!isScoreInteger || turnScore <= 0) return null
+    if (!rawTurnScore) return null
+    // Refusals precede the outcome warnings below: Valider is disabled, so no outcome can happen.
+    if (!isStepValid) {
+      return {
+        tone: 'warning',
+        text: `Score refusé : saisissez un multiple de ${allowNonMultipleOf100 ? 50 : 100}.`,
+      }
+    }
+    if (isOpeningBlocked) {
+      return {
+        tone: 'warning',
+        text: `Ouverture non atteinte : ${formatNumber(effectiveScore)} pts, minimum ${formatNumber(openingScore)}.`,
+      }
+    }
 
     const projectedScore = (currentPlayer?.score ?? 0) + effectiveScore
     const contratFailed =
@@ -106,7 +119,6 @@ export const ScoreInput = ({
         text: `Dépassement : ${formatNumber(projectedScore)} > ${formatNumber(targetScore)} pts.`,
       }
     }
-    if (!isStepValid || isOpeningBlocked) return null
 
     const parts = [
       effectiveScore !== turnScore
@@ -139,12 +151,14 @@ export const ScoreInput = ({
     return { tone, text: parts.join(' · ') }
   }, [
     activeTurnModifiers,
+    allowNonMultipleOf100,
     allowOvershootWin,
     currentPlayer,
     effectiveScore,
     isOpeningBlocked,
-    isScoreInteger,
     isStepValid,
+    openingScore,
+    rawTurnScore,
     targetCandidates,
     targetScore,
     tiers,

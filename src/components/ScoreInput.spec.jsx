@@ -332,4 +332,59 @@ describe('ScoreInput', () => {
     expect(screen.getByTestId('score-preview').textContent).toContain('500')
     expect(screen.getByTestId('score-preview').textContent).not.toContain('Dépassement')
   })
+
+  // Stated intent: a refused score shows its reason in place of the preview, with the
+  // thresholds of the current game.
+  it('says why a score that is not a valid step is refused', () => {
+    const props = {
+      currentPlayer: { name: 'Alice', hasOpened: true, score: 1200 },
+      onValidate: vi.fn(),
+      onBust: vi.fn(),
+    }
+    const { rerender } = render(<ScoreInput {...props} />)
+    const input = screen.getByLabelText('Score du tour')
+
+    fireEvent.change(input, { target: { value: '550' } })
+    expect(screen.getByTestId('score-preview').textContent).toBe(
+      'Score refusé : saisissez un multiple de 100.'
+    )
+
+    // Arrondi lowers the step to 50.
+    rerender(<ScoreInput {...props} allowNonMultipleOf100={true} />)
+    expect(screen.getByTestId('score-preview').textContent).not.toContain('refusé')
+    fireEvent.change(input, { target: { value: '375' } })
+    expect(screen.getByTestId('score-preview').textContent).toBe(
+      'Score refusé : saisissez un multiple de 50.'
+    )
+
+    fireEvent.change(input, { target: { value: '' } })
+    expect(screen.queryByTestId('score-preview')).toBeNull()
+  })
+
+  it('says why a score below the opening of the current game is refused', () => {
+    const props = {
+      currentPlayer: { name: 'Bob', hasOpened: false },
+      onValidate: vi.fn(),
+      onBust: vi.fn(),
+      openingScore: 1000,
+    }
+    const { rerender } = render(<ScoreInput {...props} />)
+
+    fireEvent.change(screen.getByLabelText('Score du tour'), { target: { value: '300' } })
+    expect(screen.getByTestId('score-preview').textContent).toMatch(
+      /^Ouverture non atteinte : 300 pts, minimum 1\s000\.$/
+    )
+
+    // The opening is judged on the counted score, and it wins over an outcome warning.
+    rerender(
+      <ScoreInput
+        {...props}
+        currentPlayer={{ name: 'Bob', hasOpened: false, status: { cursed: true } }}
+        activeTurnModifiers={{ doubleur: true }}
+      />
+    )
+    expect(screen.getByTestId('score-preview').textContent).toMatch(
+      /^Ouverture non atteinte : 600 pts, minimum 1\s000\.$/
+    )
+  })
 })
