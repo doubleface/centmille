@@ -2,7 +2,7 @@
 // Intent (improvement "turn on screen"): on a phone, the dice choice lives on the home screen and
 // in the corner menu, the collision confirmation sits by the turn buttons before the hand, and the
 // winner banner is on screen without the "finish the confirmations" notice.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
 import { Game } from './game/Game.js'
@@ -61,7 +61,7 @@ describe('écran de jeu sur téléphone', () => {
     mount(game)
     click('Menu de la partie')
 
-    expect(screen.getByText(/abandonne la reprise proposée/)).toBeTruthy()
+    expect(within(screen.getByRole('menu')).getByText(/abandonne la reprise proposée/)).toBeTruthy()
   })
 
   it('place la confirmation de collision après les boutons et avant la main', () => {

@@ -135,7 +135,7 @@ describe('late four-player Cent Mille game on a 390 × 844 phone', () => {
     await button('Arrêter et marquer').click()
     await dismissDialogs()
 
-    for (const name of [/^Reprendre/, /^Lancer/, 'Arrêter et marquer']) {
+    for (const name of [/^Reprendre/, /^Lancer/, 'Arrêter et marquer', 'Menu de la partie']) {
       await expectOnScreen(button(name))
     }
   })
