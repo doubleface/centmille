@@ -33,6 +33,18 @@ describe('cache name of a published build', () => {
     expect(await publish('again')).toEqual(first)
   }, 60_000)
 
+  // Stated intent: offline play stays as it was, card pictures included.
+  it('tells the worker to keep every card picture', () => {
+    const worker = fs.readFileSync(path.join(workDir, 'first', 'sw.js'), 'utf8')
+    const listed = worker.match(/const CARD_PICTURES = '(.*)'\.split/)[1].split(' ')
+    expect(listed).toEqual(
+      fs
+        .readdirSync('public/cards')
+        .sort()
+        .map((file) => `./cards/${file}`)
+    )
+  })
+
   it('differs when the page differs', async () => {
     const retitle = {
       name: 'retitle',

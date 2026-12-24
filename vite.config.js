@@ -8,6 +8,9 @@ const DEV_CACHE_NAME = 'centmille-dev'
 
 const renderCacheName = (source, cacheName) => source.replaceAll('__SW_CACHE_NAME__', cacheName)
 
+const renderWorker = (source, cacheName, cardPictures) =>
+  renderCacheName(source, cacheName).replace('__SW_CARD_PICTURES__', cardPictures.join(' '))
+
 // Hashes every published file while the placeholders are still unreplaced, so the name can be
 // written into index.html without changing what it was derived from.
 const contentCacheName = (outDir) => {
@@ -33,7 +36,7 @@ const injectSwCacheName = () => ({
       }
       const source = fs.readFileSync(path.resolve('public/sw.js'), 'utf8')
       res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
-      res.end(renderCacheName(source, DEV_CACHE_NAME))
+      res.end(renderWorker(source, DEV_CACHE_NAME, []))
     })
   },
   transformIndexHtml(html, { server }) {
@@ -41,10 +44,16 @@ const injectSwCacheName = () => ({
   },
   writeBundle(options) {
     const cacheName = contentCacheName(options.dir)
-    for (const file of ['sw.js', 'index.html']) {
+    const cardPictures = fs
+      .readdirSync(path.join(options.dir, 'cards'))
+      .sort()
+      .map((file) => `./cards/${file}`)
+    const rewrite = (file, render) => {
       const target = path.join(options.dir, file)
-      fs.writeFileSync(target, renderCacheName(fs.readFileSync(target, 'utf8'), cacheName))
+      fs.writeFileSync(target, render(fs.readFileSync(target, 'utf8')))
     }
+    rewrite('sw.js', (source) => renderWorker(source, cacheName, cardPictures))
+    rewrite('index.html', (source) => renderCacheName(source, cacheName))
   },
 })
 
