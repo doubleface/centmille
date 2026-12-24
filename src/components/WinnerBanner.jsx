@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { computeGameSummary } from '../game/gameStats.js'
 
 const RANK_ICONS = {
@@ -15,6 +16,11 @@ export const WinnerBanner = ({
   onReplay = null,
   onNewGame = null,
 }) => {
+  // La victoire peut tomber alors que la page a défilé jusqu'à la main de cartes.
+  useEffect(() => {
+    if (winner) document.documentElement.scrollTo?.(0, 0)
+  }, [winner])
+
   if (!winner) return null
 
   const summary = computeGameSummary({ players, events, winnerName: winner })

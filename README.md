@@ -17,7 +17,7 @@ L'application reproduit fidèlement la feuille de score papier (colonnes des jou
 
 ## Dés physiques ou virtuels
 
-Les dés physiques et la saisie du score restent le mode par défaut. Le choix **Virtuels** ouvre un plateau compact dans les trois variantes : tous les dés marquants sont gardés automatiquement, les autres peuvent être relancés. Une main pleine permet de relancer tous les dés en conservant le cumul.
+Les dés physiques et la saisie du score restent le mode par défaut. Le choix se fait sur l’écran d’accueil, puis dans le menu du coin corné pendant la partie. Le choix **Virtuels** ouvre un plateau compact dans les trois variantes : tous les dés marquants sont gardés automatiquement, les autres peuvent être relancés. Une main pleine permet de relancer tous les dés en conservant le cumul.
 
 - Pour arrêter : ouverture à 500 points minimum et cumul multiple de 100 (exception Arrondi). Un dépassement bloque toute relance ; sa sanction attend la confirmation explicite de l’échec.
 - Une reprise conserve le montant effectivement validé, exige un nouveau lancer et adapte la réserve à la capacité du nouveau joueur. Ses modificateurs s’appliquent ensuite à tout le cumul.
@@ -77,6 +77,9 @@ npm run test
 
 # Lancer les tests avec rapport de couverture
 npm run test:coverage
+
+# Vérifier la mise en page sur un écran de téléphone (Google Chrome doit être installé)
+npm run test:layout
 
 # Vérifier le code (linting & formatting Biome)
 npm run check

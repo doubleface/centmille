@@ -55,6 +55,7 @@ export const GameScreen = ({
   diceLocked = false,
   canUndoDiceCard = false,
   winner = null,
+  winnerBanner = null,
 }) => {
   const resolvedConfig = modeConfig ?? resolveGameMode({ mode })
   const tiers = resolvedConfig.tiers ?? []
@@ -71,8 +72,10 @@ export const GameScreen = ({
     tableMultiplier > 1 && effectiveTurnMultiplier === 1 && Boolean(currentPlayer)
 
   return (
-    <section className="sheet-screen">
+    <section className="sheet-screen sheet-screen--game">
       <h1 className="sheet-screen__title">Partie en cours</h1>
+
+      {winnerBanner}
 
       {escalationEnabled ? (
         <div className="escalation-banner" data-testid="escalation-banner">
@@ -180,46 +183,6 @@ export const GameScreen = ({
         })}
       </div>
 
-      {onSetDiceMode ? (
-        <fieldset
-          className="dice-mode"
-          disabled={
-            diceLocked ||
-            Boolean(collisionReview) ||
-            Boolean(diceTurn && diceTurn.phase !== 'ready')
-          }
-        >
-          <legend>Dés de la partie</legend>
-          <label>
-            <input
-              type="radio"
-              name="dice-mode"
-              value="physical"
-              checked={diceMode === 'physical'}
-              onChange={() => onSetDiceMode('physical')}
-            />
-            Physiques
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="dice-mode"
-              value="virtual"
-              checked={diceMode === 'virtual'}
-              onChange={() => onSetDiceMode('virtual')}
-            />
-            Virtuels
-          </label>
-          {diceCarry ? <p>Passer aux dés physiques abandonne la reprise proposée.</p> : null}
-          {diceTurn && diceTurn.phase !== 'ready' ? (
-            <p>
-              Choix des dés bloqué pendant le tour. Annulation possible uniquement pour la dernière
-              carte, avant toute relance.
-            </p>
-          ) : null}
-        </fieldset>
-      ) : null}
-
       {diceMode === 'virtual' && diceTurn ? (
         <DiceTray
           turn={diceTurn}
@@ -234,6 +197,7 @@ export const GameScreen = ({
           onFinish={onFinishDiceTurn}
           isLocked={diceLocked || Boolean(collisionReview)}
           errorMessage={errorMessage}
+          isGameOver={Boolean(winner)}
           bombHolder={bombState?.holderIndex === currentPlayerIndex}
           players={playerStates}
           currentPlayerIndex={currentPlayerIndex}
@@ -267,6 +231,18 @@ export const GameScreen = ({
         />
       )}
 
+      {collisionReview ? (
+        <section className="collision-review" aria-live="polite">
+          <p className="collision-review__title">
+            Rétrogradation: <strong>{collisionReview.activePlayer}</strong> ({collisionReview.from}{' '}
+            → {collisionReview.to})
+          </p>
+          <button type="button" className="btn btn--primary" onClick={onNextCollision}>
+            {collisionReview.isLast ? 'Terminer' : 'Suivant'}
+          </button>
+        </section>
+      ) : null}
+
       {isBonusMode(mode) ? (
         <PlayerHand
           player={currentPlayer}
@@ -284,18 +260,6 @@ export const GameScreen = ({
         />
       ) : null}
 
-      {collisionReview ? (
-        <section className="collision-review" aria-live="polite">
-          <p className="collision-review__title">
-            Rétrogradation: <strong>{collisionReview.activePlayer}</strong> ({collisionReview.from}{' '}
-            → {collisionReview.to})
-          </p>
-          <button type="button" className="btn btn--primary" onClick={onNextCollision}>
-            {collisionReview.isLast ? 'Terminer' : 'Suivant'}
-          </button>
-        </section>
-      ) : null}
-
       <CornerMenu
         canUndo={!collisionReview && (!diceTurn || diceTurn.phase === 'ready' || canUndoDiceCard)}
         onUndo={onUndo}
@@ -306,6 +270,11 @@ export const GameScreen = ({
         onOpenLog={onOpenLog}
         isMuted={isMuted}
         onToggleMute={onToggleMute}
+        diceMode={diceMode}
+        onSetDiceMode={onSetDiceMode}
+        diceChoiceLocked={diceLocked || Boolean(collisionReview)}
+        diceTurnInProgress={Boolean(diceTurn && diceTurn.phase !== 'ready')}
+        hasDiceCarry={Boolean(diceCarry)}
       />
     </section>
   )

@@ -101,6 +101,69 @@ body {
   opacity: 0.7;
 }
 
+/* ---------- Écran de jeu : la feuille prend la place restante ---------- */
+main:has(.sheet-screen--game) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+main:has(.sheet-screen--game) .pwa-update-banner {
+  width: calc(100% - 4rem);
+  margin-left: 0;
+  flex-shrink: 0;
+}
+
+.sheet-screen--game {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.sheet-screen--game > * {
+  flex-shrink: 0;
+}
+
+/* La page peut dépasser la section : le trait de marge doit la suivre. */
+.sheet-screen--game::before {
+  position: fixed;
+  left: max(1.5rem, calc((100% - 720px) / 2 + 1.5rem));
+}
+
+.sheet-screen--game .sheet-screen__title {
+  font-size: 1.9rem;
+  margin-bottom: 0.4rem;
+}
+
+.sheet-screen--game > .scoreboard {
+  flex: 0 1 auto;
+  /* Nom, jauge et environ deux lignes restent lisibles. */
+  min-height: 10rem;
+  margin-top: 0;
+}
+
+.sheet-screen--game .event-feed-banner {
+  max-height: 4.5rem;
+  overflow-y: auto;
+  margin-bottom: 0.4rem;
+}
+
+.sheet-screen--game .escalation-banner,
+.sheet-screen--game .table-event-banner {
+  margin-bottom: 0.4rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
+.sheet-screen--game > .winner-banner {
+  margin: 0 0 0.5rem;
+}
+
 .sheet-screen__title {
   font-family: 'Caveat', cursive;
   font-weight: 700;
@@ -241,8 +304,11 @@ body {
 .scoreboard {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(140px, 1fr);
+  grid-auto-columns: minmax(min(140px, 100% / 3), 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
   overflow-x: auto;
+  overflow-y: hidden;
   border-top: 2px solid var(--ink);
   border-bottom: 2px solid var(--ink);
   margin-top: 0.5rem;
@@ -251,10 +317,21 @@ body {
 .player-column {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
+/* column-reverse ancre le défilement sur la dernière ligne, même quand la feuille rétrécit. */
 .player-column__rows {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+}
+
+.player-column__lines {
+  margin-bottom: auto;
 }
 
 .player-column + .player-column {
@@ -264,9 +341,12 @@ body {
 .player-column__header {
   font-family: 'Caveat', cursive;
   font-weight: 700;
-  font-size: 1.7rem;
+  font-size: 1.5rem;
+  line-height: 1.1;
   margin: 0;
-  padding: 0.4rem 0.75rem;
+  padding: 0.3rem 0.4rem;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   border-top: 1.5px solid var(--ink);
   display: flex;
   align-items: center;
@@ -299,11 +379,6 @@ body {
   display: inline-block;
 }
 
-.player-column__rows {
-  display: flex;
-  flex-direction: column;
-}
-
 .player-column--current .player-column__rows {
   background: rgba(255, 226, 102, 0.1);
 }
@@ -320,9 +395,9 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.35rem 0.75rem;
-  font-size: 1.4rem;
-  min-height: 2.4rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 1.3rem;
+  min-height: 2.1rem;
   border-bottom: 1px dashed rgba(31, 58, 138, 0.25);
 }
 
@@ -341,7 +416,8 @@ body {
   font-weight: 700;
   font-size: 1.5rem;
   color: var(--ink-red);
-  letter-spacing: 0.25rem;
+  letter-spacing: 0.1rem;
+  margin-left: 0.2rem;
   transform: rotate(-6deg);
   display: inline-block;
 }
@@ -447,7 +523,7 @@ body {
 
 .dice-mode {
   min-width: 0;
-  margin: 1rem 0 0;
+  margin: 0 0 1.25rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -560,7 +636,7 @@ body {
 
 /* ---------- Coin corné + menu ---------- */
 .dogear {
-  position: absolute;
+  position: fixed;
   top: 0;
   right: 0;
   width: 56px;
@@ -569,7 +645,8 @@ body {
   border: 0;
   padding: 0;
   cursor: pointer;
-  z-index: 3;
+  /* Au-dessus du bandeau de mise à jour (20). */
+  z-index: 21;
 }
 
 .dogear::before {
@@ -603,7 +680,7 @@ body {
 }
 
 .corner-menu {
-  position: absolute;
+  position: fixed;
   top: 52px;
   right: 12px;
   background: #fffdf5;
@@ -612,8 +689,28 @@ body {
   padding: 0.4rem 0.5rem;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
   min-width: 200px;
-  z-index: 4;
+  max-width: calc(100vw - 24px);
+  z-index: 22;
   transform: rotate(-1deg);
+}
+
+/* Fixe, le menu ne suit plus le défilement de la page : il défile lui-même. */
+@media (max-height: 600px) {
+  .corner-menu {
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+  }
+
+  .corner-menu::before {
+    display: none;
+  }
+}
+
+.corner-menu__note {
+  max-width: 230px;
+  margin: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+  color: var(--pencil);
 }
 
 .corner-menu::before {
@@ -1533,7 +1630,7 @@ body {
 }
 
 .player-column__progress {
-  padding: 0.2rem 0.65rem 0.4rem;
+  padding: 0.2rem 0.15rem 0.3rem;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -1575,6 +1672,7 @@ body {
   color: var(--pencil);
   line-height: 1.1;
   white-space: nowrap;
+  overflow: hidden;
 }
 
 .winner-banner__headline {

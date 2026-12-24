@@ -31,6 +31,7 @@ export const SetupScreen = ({
   const [shopEnabled, setShopEnabled] = useState(true)
   const [escalationEnabled, setEscalationEnabled] = useState(true)
   const [allowOvershootWin, setAllowOvershootWin] = useState(false)
+  const [diceMode, setDiceMode] = useState('physical')
 
   const handlePlayerChange = (index, value) => {
     setPlayers((previous) =>
@@ -77,16 +78,15 @@ export const SetupScreen = ({
     event.preventDefault()
     if (canStart) {
       saveLastPlayers(trimmedPlayers)
-      if (mode === 'cent-mille') {
-        onStart(trimmedPlayers, {
-          mode: 'cent-mille',
-          redZoneEnabled,
-          shopEnabled,
-          escalationEnabled,
-          allowOvershootWin,
-        })
-      } else if (mode === 'dix-mille-bonus') {
-        onStart(trimmedPlayers, { mode: 'dix-mille-bonus' })
+      const options =
+        mode === 'cent-mille'
+          ? { mode, redZoneEnabled, shopEnabled, escalationEnabled, allowOvershootWin }
+          : mode === 'dix-mille-bonus'
+            ? { mode }
+            : {}
+      if (diceMode === 'virtual') options.diceMode = diceMode
+      if (Object.keys(options).length > 0) {
+        onStart(trimmedPlayers, options)
       } else {
         onStart(trimmedPlayers)
       }
@@ -170,6 +170,29 @@ export const SetupScreen = ({
           </div>
         )}
 
+        <fieldset className="dice-mode">
+          <legend>Dés de la partie</legend>
+          <label>
+            <input
+              type="radio"
+              name="dice-mode"
+              value="physical"
+              checked={diceMode === 'physical'}
+              onChange={() => setDiceMode('physical')}
+            />
+            Physiques
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="dice-mode"
+              value="virtual"
+              checked={diceMode === 'virtual'}
+              onChange={() => setDiceMode('virtual')}
+            />
+            Virtuels
+          </label>
+        </fieldset>
         {players.map((player, index) => (
           <div key={player.id} className="field">
             <label className="field__label" htmlFor={`player-input-${index}`}>

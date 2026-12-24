@@ -54,6 +54,7 @@ export const useGame = () => {
 
   const startGame = (playerNames, options = {}) => {
     const nextGame = new Game(playerNames, { ...options, discoveredIds: grimoireIds })
+    if (options.diceMode === 'virtual') nextGame.setDiceMode('virtual')
     persistGame(nextGame)
     setGame(nextGame)
     setRevision((value) => value + 1)

@@ -31,8 +31,16 @@ function mountGame(game = new Game(['Alice', 'Bob'])) {
 function click(name) {
   fireEvent.click(screen.getByRole('button', { name }))
 }
+// Le menu reste ouvert après ces lectures : Échap le referme pour le test suivant l'action.
+function diceEntry(name) {
+  if (!screen.queryByRole('menu')) click('Menu de la partie')
+  return screen.getByRole('menuitemradio', { name: new RegExp(name) })
+}
+function closeMenu() {
+  fireEvent.keyDown(document, { key: 'Escape' })
+}
 function useVirtualDice() {
-  fireEvent.click(screen.getByRole('radio', { name: 'Virtuels' }))
+  fireEvent.click(diceEntry('Dés virtuels'))
 }
 function undo() {
   click('Menu de la partie')
@@ -89,14 +97,15 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
   it('garde le parcours physique par défaut, le retour physique et le reset', () => {
     render(<App />)
     click('Commencer la partie')
-    expect(screen.getByRole('radio', { name: 'Physiques' }).checked).toBe(true)
+    expect(diceEntry('Dés physiques').getAttribute('aria-checked')).toBe('true')
+    closeMenu()
     fireEvent.change(screen.getByLabelText('Score du tour'), { target: { value: '500' } })
     click('Valider')
     expect(saved().players[0].score).toBe(500)
     expect(screen.getByText('500')).toBeTruthy()
     useVirtualDice()
     expect(tray()).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Physiques' }))
+    fireEvent.click(diceEntry('Dés physiques'))
     expect(screen.getByLabelText('Score du tour')).toBeTruthy()
     expect(saved().diceTurn).toBeNull()
     click('Menu de la partie')
@@ -116,7 +125,8 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     expect(screen.getByText(/multiple de 100/)).toBeTruthy()
     expect(saved().diceTurn.total).toBe(150)
     expect(saved().players[0].score).toBe(0)
-    expect(screen.getByRole('radio', { name: 'Physiques' }).matches(':disabled')).toBe(true)
+    expect(diceEntry('Dés physiques').disabled).toBe(true)
+    closeMenu()
     seed([1, 5, 2])
     click('Continuer · 3 dés')
     expect(saved().diceTurn.total).toBe(300)
@@ -722,7 +732,8 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     'dix-mille-bonus',
   ])('ouvre les dés Bonus %s sans l’ancien avertissement de règles non tranchées', (mode) => {
     mountGame(new Game(['Alice', 'Bob'], { mode }))
-    expect(screen.getByRole('radio', { name: 'Virtuels' }).disabled).toBe(false)
+    expect(diceEntry('Dés virtuels').disabled).toBe(false)
+    closeMenu()
     expect(screen.queryByText(/attendent une précision/)).toBeNull()
     expect(screen.getByLabelText('Score du tour')).toBeTruthy()
     useVirtualDice()
@@ -738,7 +749,7 @@ describe('parcours App → hook → Game → stockage, sans mocks métier', () =
     game.recordTurn(500)
     mountGame(game)
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Virtuels' }))
+    fireEvent.click(diceEntry('Dés virtuels'))
     expect(saved().diceMode).toBe('physical')
   })
 

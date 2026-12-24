@@ -16,6 +16,13 @@ export const PlayerColumn = ({
   const className =
     `player-column ${isCurrentPlayer ? 'player-column--current' : ''} ${isCollisionTarget ? 'player-column--collision-target' : ''}`.trim()
   const articleRef = useRef(null)
+  const rowsRef = useRef(null)
+
+  // La zone des lignes est en column-reverse : 0 est la dernière ligne, pas la première.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rows change is the trigger
+  useEffect(() => {
+    rowsRef.current.scrollTop = 0
+  }, [rows])
 
   useEffect(() => {
     if (!shouldAutoScroll || !articleRef.current) return
@@ -31,21 +38,27 @@ export const PlayerColumn = ({
   const progressPct = showProgress ? Math.min(100, Math.max(0, (score / targetScore) * 100)) : 0
   const remaining = showProgress ? Math.max(0, targetScore - score) : 0
   const nextTier = showProgress ? tiers.find((tier) => tier > score) : null
+  // Avec un palier à afficher, « Reste 45 000 » ne tient plus dans une colonne de téléphone.
+  const remainingText = nextTier
+    ? `${(remaining / 1000).toLocaleString('fr-FR')}k`
+    : remaining.toLocaleString('fr-FR')
 
   return (
     <article ref={articleRef} className={className}>
-      <div className="player-column__rows">
-        {rows.length === 0 ? <ScoreRow label="—" /> : null}
-        {rows.map((row, index) => (
-          <ScoreRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: score rows are append-only and can repeat values
-            key={`${name}-row-${index}`}
-            label={row.label}
-            variant={row.variant}
-            isDowngraded={row.isDowngraded}
-            bustCount={row.bustCount}
-          />
-        ))}
+      <div ref={rowsRef} className="player-column__rows">
+        <div className="player-column__lines">
+          {rows.length === 0 ? <ScoreRow label="—" /> : null}
+          {rows.map((row, index) => (
+            <ScoreRow
+              // biome-ignore lint/suspicious/noArrayIndexKey: score rows are append-only and can repeat values
+              key={`${name}-row-${index}`}
+              label={row.label}
+              variant={row.variant}
+              isDowngraded={row.isDowngraded}
+              bustCount={row.bustCount}
+            />
+          ))}
+        </div>
       </div>
       <h2 className="player-column__header">
         <span>{name}</span>
@@ -80,8 +93,8 @@ export const PlayerColumn = ({
             ) : null}
           </div>
           <span className="player-column__progress-text">
-            {remaining === 0 ? '🏆 Objectif atteint' : `Reste ${remaining.toLocaleString('fr-FR')}`}
-            {nextTier ? ` · Palier ${nextTier / 1000}k` : ''}
+            {remaining === 0 ? '🏆 Objectif atteint' : `Reste ${remainingText}`}
+            {nextTier ? ` ⚑${nextTier / 1000}k` : ''}
           </span>
         </div>
       ) : null}

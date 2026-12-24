@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+const DICE_CHOICES = [
+  { value: 'physical', label: 'Dés physiques' },
+  { value: 'virtual', label: 'Dés virtuels' },
+]
+
 export const CornerMenu = ({
   onUndo,
   onResetGame,
@@ -11,6 +16,11 @@ export const CornerMenu = ({
   onToggleMute = null,
   onOpenRules = null,
   onOpenLog = null,
+  diceMode = 'physical',
+  onSetDiceMode = null,
+  diceChoiceLocked = false,
+  diceTurnInProgress = false,
+  hasDiceCarry = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirmingReset, setIsConfirmingReset] = useState(false)
@@ -146,6 +156,42 @@ export const CornerMenu = ({
                   <span className="corner-menu__icon">{isMuted ? '🔇' : '🔊'}</span>
                   {isMuted ? 'Activer le son' : 'Couper le son'}
                 </button>
+              ) : null}
+
+              {onSetDiceMode ? (
+                <>
+                  <div className="corner-menu__sep" />
+                  {DICE_CHOICES.map((choice) => (
+                    <button
+                      key={choice.value}
+                      type="button"
+                      className="corner-menu__item"
+                      role="menuitemradio"
+                      aria-checked={diceMode === choice.value}
+                      disabled={diceChoiceLocked || diceTurnInProgress}
+                      onClick={() => {
+                        if (diceMode !== choice.value) onSetDiceMode(choice.value)
+                        closeMenu()
+                      }}
+                    >
+                      <span className="corner-menu__icon">
+                        {diceMode === choice.value ? '✓' : ''}
+                      </span>
+                      {choice.label}
+                    </button>
+                  ))}
+                  {hasDiceCarry ? (
+                    <p className="corner-menu__note">
+                      Passer aux dés physiques abandonne la reprise proposée.
+                    </p>
+                  ) : null}
+                  {diceTurnInProgress ? (
+                    <p className="corner-menu__note">
+                      Choix des dés bloqué pendant le tour. Annulation possible uniquement pour la
+                      dernière carte, avant toute relance.
+                    </p>
+                  ) : null}
+                </>
               ) : null}
 
               <div className="corner-menu__sep" />
