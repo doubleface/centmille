@@ -416,7 +416,7 @@ export const App = () => {
       setRevealQueue([])
       setRecentFeed([])
       setIsGrimoireOpen(false)
-      setIsRulesOpen(false)
+      closeRulesModal()
       setIsLogOpen(false)
       setErrorMessage(null)
     } catch (error) {

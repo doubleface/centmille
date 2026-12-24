@@ -424,7 +424,7 @@ export const CARDS = Object.freeze([
     image: './cards/assurance.jpg',
     shortDescription: 'Avant le 1er lancer : sauve la moitié de vos points en cas de broucouille.',
     fullDescription:
-      '⏱️ À annoncer AVANT votre 1er lancer : si vous faites chou blanc au cours du tour, saisissez les points que vous aviez accumulés avant la faute pour en valider la moitié (arrondie à la centaine inférieure).',
+      '⏱️ À annoncer AVANT votre 1er lancer : si vous faites chou blanc au cours du tour, la moitié des points accumulés avant la faute est validée (arrondie à la centaine inférieure). Dés physiques : saisissez ces points avant de déclarer le chou blanc. Dés virtuels : ils sont repris automatiquement.',
     inDeck: true,
   },
   {

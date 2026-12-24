@@ -182,6 +182,13 @@ function resolveRevealContent(event, modeConfig = null) {
   }
 }
 
+// A hand may hold the same card twice, so the id alone is not a unique key.
+const keyedByCopy = (cardIds) =>
+  cardIds.map((cardId, index) => ({
+    cardId,
+    key: `${cardId}-${cardIds.slice(0, index).filter((id) => id === cardId).length}`,
+  }))
+
 export function RevealModal({
   revealEvent = null,
   pendingInteraction = null,
@@ -273,14 +280,14 @@ export function RevealModal({
             </p>
 
             <div className="reveal-card__choices">
-              {pendingInteraction.choices.map((cardId) => {
+              {keyedByCopy(pendingInteraction.choices).map(({ cardId, key }) => {
                 const card = findCard(cardId)
                 if (!card) return null
                 const descs = getCardDescriptions(card, config)
                 return (
                   <button
                     type="button"
-                    key={cardId}
+                    key={key}
                     className={`card-tile card-tile--${card.rarity}`}
                     data-testid={`choice-${cardId}`}
                     onClick={() => onResolveInteraction?.({ cardId })}
@@ -311,14 +318,14 @@ export function RevealModal({
             </p>
 
             <div className="reveal-card__choices">
-              {pendingInteraction.choices.map((cardId) => {
+              {keyedByCopy(pendingInteraction.choices).map(({ cardId, key }) => {
                 const card = findCard(cardId)
                 if (!card) return null
                 const descs = getCardDescriptions(card, config)
                 return (
                   <button
                     type="button"
-                    key={cardId}
+                    key={key}
                     className={`card-tile card-tile--${card.rarity}`}
                     data-testid={`choice-${cardId}`}
                     onClick={() => onResolveInteraction?.({ cardId })}
@@ -341,23 +348,24 @@ export function RevealModal({
 
     case 'hand-overflow': {
       const handLimit = config?.handLimit ?? 3
+      const incomingName = findCard(pendingInteraction.incomingCardId)?.name
       return (
         <div className="modal-overlay" data-testid="reveal-modal">
           <div className="reveal-card" {...dialogProps}>
-            <h2 className="reveal-card__title">✋ Main pleine</h2>
+            <h2 className="reveal-card__title">✋ Trop de cartes</h2>
             <p className="reveal-card__description">
-              Main pleine (max {handLimit} cartes) : choisissez quelle carte défausser
+              {`${pendingInteraction.player} reçoit « ${incomingName} » mais ne peut garder que ${handLimit} cartes : choisissez quelle carte défausser`}
             </p>
 
             <div className="reveal-card__choices">
-              {pendingInteraction.choices.map((cardId) => {
+              {keyedByCopy(pendingInteraction.choices).map(({ cardId, key }) => {
                 const card = findCard(cardId)
                 if (!card) return null
                 const descs = getCardDescriptions(card, config)
                 return (
                   <button
                     type="button"
-                    key={cardId}
+                    key={key}
                     className={`card-tile card-tile--${card.rarity}`}
                     data-testid={`discard-${cardId}`}
                     onClick={() => onResolveInteraction?.({ discardedCardId: cardId })}
@@ -390,12 +398,12 @@ export function RevealModal({
             </p>
 
             <div className="reveal-card__actions">
-              {pendingInteraction.availableCards.map((cardId) => {
+              {keyedByCopy(pendingInteraction.availableCards).map(({ cardId, key }) => {
                 const card = findCard(cardId)
                 return (
                   <button
                     type="button"
-                    key={cardId}
+                    key={key}
                     className="reveal-modal__btn-reaction"
                     data-testid={`defensive-card-${cardId}`}
                     onClick={() => onResolveInteraction?.({ cardId })}

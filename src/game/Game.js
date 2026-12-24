@@ -19,6 +19,7 @@ import { checkMagicNumber } from './magicNumbers.js'
 import { PlayerState } from './PlayerState.js'
 import {
   applyPendingInteractionChoice,
+  settleHandOverflow,
   validatePendingInteractionChoice,
 } from './pendingInteractions.js'
 import { TurnRules } from './TurnRules.js'
@@ -779,7 +780,6 @@ export class Game {
     }
 
     if (player.status.cursed && turnScore < 500) return this.recordBust()
-    if (player.status.cursed) player.status.cursed = false
 
     if (
       !this.turnRules.canStop(turnScore, {
@@ -812,6 +812,8 @@ export class Game {
     const previousSnapshot = this.getSnapshot()
     const currentPlayerIndex = this.currentPlayerIndex
 
+    // Only once the turn is accepted and photographed: undo and refusals keep the curse.
+    player.status.cursed = false
     player.validateTurn(effectiveScore)
     player.scoreBeforeLastDrop = null
 
@@ -1383,6 +1385,7 @@ export class Game {
     this.pendingInteractions.shift()
     const actionEvents = []
     applyPendingInteractionChoice(this, interaction, choice, actionEvents)
+    settleHandOverflow(this)
 
     this.events.push(...actionEvents)
     this.undoStack.push({
