@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SW_CACHE_VERSION } from './cacheVersion.js'
 import { prepopulateShellCache, registerServiceWorker } from './swRegistration.js'
 
 afterEach(() => {
@@ -14,8 +13,13 @@ describe('swRegistration', () => {
     const open = vi.fn().mockResolvedValue({ put })
     Object.defineProperty(window, 'caches', { value: { open }, configurable: true })
 
+    // A page the build did not stamp has no cache of its own to fill.
+    expect(await prepopulateShellCache()).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+
+    document.head.innerHTML = '<meta name="sw-cache-name" content="centmille-3f9a1c0b7d2e">'
     expect(await prepopulateShellCache()).toBe(true)
-    expect(open).toHaveBeenCalledWith(SW_CACHE_VERSION)
+    expect(open).toHaveBeenCalledWith('centmille-3f9a1c0b7d2e')
     expect(put).toHaveBeenCalledWith('./', expect.any(Response))
 
     open.mockRejectedValueOnce(new Error('quota'))
@@ -116,6 +120,35 @@ describe('swRegistration', () => {
       const onUpdate = vi.fn()
       await registerServiceWorker(onUpdate)
       updateFoundCb()
+      installing.state = 'installed'
+      stateChangeCb()
+      expect(onUpdate).toHaveBeenCalledTimes(1)
+    } finally {
+      if (original) Object.defineProperty(navigator, 'serviceWorker', original)
+    }
+  })
+
+  // Stated intent: the banner shows at each opening while an update waits.
+  it('reports an install that was already running when registration resolved', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
+    try {
+      let stateChangeCb = null
+      const installing = {
+        state: 'installing',
+        addEventListener: (_event, cb) => {
+          stateChangeCb = cb
+        },
+      }
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: {
+          register: vi.fn().mockResolvedValue({ installing, addEventListener: vi.fn() }),
+          controller: {},
+        },
+        configurable: true,
+      })
+
+      const onUpdate = vi.fn()
+      await registerServiceWorker(onUpdate)
       installing.state = 'installed'
       stateChangeCb()
       expect(onUpdate).toHaveBeenCalledTimes(1)

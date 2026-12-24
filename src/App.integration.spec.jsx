@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
-import { SW_UPDATE_EVENT } from './pwa/cacheVersion.js'
+import { publishUpdate } from './pwa/updateStore.js'
 import soundPlayer from './sound/soundPlayer.js'
 
 const mockRecordTurn = vi.fn()
@@ -637,20 +637,34 @@ describe('App Cent Mille integration', () => {
     })
   })
 
-  it('shows PWA update banner on SW_UPDATE_EVENT and triggers reload or dismiss', () => {
+  // Stated intent: the "Nouvelle version" banner shows at each opening while an update waits.
+  it('shows the banner for an update found before the app was listening', () => {
     activeSnapshot = null
     const applyUpdate = vi.fn()
-    render(<App />)
-
-    act(() => {
-      window.dispatchEvent(new CustomEvent(SW_UPDATE_EVENT, { detail: { applyUpdate } }))
-    })
-    expect(screen.getByTestId('pwa-update-banner')).toBeTruthy()
+    publishUpdate(applyUpdate)
+    const { unmount } = render(<App />)
 
     fireEvent.click(screen.getByTestId('pwa-update-reload'))
     expect(applyUpdate).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByTestId('pwa-update-dismiss'))
     expect(screen.queryByTestId('pwa-update-banner')).toBeNull()
+
+    unmount()
+    render(<App />)
+    expect(screen.getByTestId('pwa-update-banner')).toBeTruthy()
+    act(() => publishUpdate(null))
+  })
+
+  it('shows the banner for an update found while the app is open, again after a dismissal', () => {
+    activeSnapshot = null
+    render(<App />)
+    expect(screen.queryByTestId('pwa-update-banner')).toBeNull()
+
+    act(() => publishUpdate(vi.fn()))
+    fireEvent.click(screen.getByTestId('pwa-update-dismiss'))
+    act(() => publishUpdate(vi.fn()))
+    expect(screen.getByTestId('pwa-update-banner')).toBeTruthy()
+    act(() => publishUpdate(null))
   })
 })

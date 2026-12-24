@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.jsx'
-import { SW_UPDATE_EVENT } from './pwa/cacheVersion.js'
 import { prepopulateShellCache, registerServiceWorker } from './pwa/swRegistration.js'
+import { publishUpdate } from './pwa/updateStore.js'
 import './styles/sheet.css'
 
 const rootElement = document.getElementById('root')
@@ -12,9 +12,7 @@ if (!rootElement) {
 
 if ('serviceWorker' in navigator) {
   prepopulateShellCache()
-  registerServiceWorker((applyUpdate) => {
-    window.dispatchEvent(new CustomEvent(SW_UPDATE_EVENT, { detail: { applyUpdate } }))
-  })
+  registerServiceWorker(publishUpdate)
 }
 
 createRoot(rootElement).render(

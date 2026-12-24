@@ -13,6 +13,24 @@ const CORE_ASSETS = [
 ]
 const MATCH_OPTIONS = { ignoreSearch: true, ignoreVary: true }
 
+// The browser's HTTP cache may still hold the previous publication; storing that under this
+// build's name would pin the phone to it.
+const fresh = (url) => new Request(url, { cache: 'reload' })
+
+const cacheShell = async (cache) => {
+  const shell = await fetch(fresh('./'))
+  // index.html carries its build's cache name. Failing the install leaves the previous version
+  // in service and lets the browser try again later.
+  if (!shell.ok || !(await shell.clone().text()).includes(CACHE_NAME)) {
+    throw new Error(`The published page does not belong to ${CACHE_NAME}`)
+  }
+  await cache.put('./', shell)
+}
+
+// Only this build's cache: while an update waits, the next build's cache sits beside it.
+const matchCached = async (request) =>
+  (await caches.open(CACHE_NAME)).match(request, MATCH_OPTIONS)
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting()
@@ -25,9 +43,9 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(CORE_ASSETS)
+        await cache.addAll(CORE_ASSETS.map(fresh))
         if (!(await cache.match('./', MATCH_OPTIONS))) {
-          await cache.add('./')
+          await cacheShell(cache)
         }
       })
       .then(() => {
@@ -54,18 +72,18 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   event.respondWith(
-    caches.match(event.request, MATCH_OPTIONS).then(async (cached) => {
+    matchCached(event.request).then(async (cached) => {
       if (cached) return cached
       if (event.request.mode === 'navigate') {
-        const shell = await caches.match('./', MATCH_OPTIONS)
+        const shell = await matchCached('./')
         if (shell) return shell
       }
 
-      return fetch(event.request)
+      return fetch(event.request, { cache: 'no-cache' })
         .then(async (response) => {
           if (!response.ok) {
             if (event.request.mode === 'navigate') {
-              return (await caches.match('./', MATCH_OPTIONS)) || response
+              return (await matchCached('./')) || response
             }
             return response
           }
@@ -75,7 +93,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           if (event.request.mode === 'navigate') {
-            return (await caches.match('./', MATCH_OPTIONS)) || Response.error()
+            return (await matchCached('./')) || Response.error()
           }
           return Response.error()
         })
