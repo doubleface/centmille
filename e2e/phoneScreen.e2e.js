@@ -106,6 +106,14 @@ describe('late four-player Cent Mille game on a 390 × 844 phone', () => {
     expect(cut).toEqual([])
   })
 
+  it('keeps the buttons on screen under the reason for a refused score', async () => {
+    await open(playLateGame())
+    await page.locator('#turn-score').fill('550')
+
+    await expectOnScreen(page.getByText('Score refusé', { exact: false }))
+    for (const name of ['Valider', 'Échec']) await expectOnScreen(button(name))
+  })
+
   it('returns to the last line after a turn, even if the sheet was scrolled up', async () => {
     await open(playLateGame())
     await page
