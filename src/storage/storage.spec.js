@@ -1,24 +1,28 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clearCurrentGame,
   clearGrimoireIds,
   GRIMOIRE_STORAGE_KEY,
   LAST_PLAYERS_STORAGE_KEY,
+  LAST_SETUP_STORAGE_KEY,
   loadCurrentGame,
   loadGrimoireIds,
   loadLastPlayers,
+  loadLastSetup,
   makeManualSavePayload,
   mergeGrimoireIds,
   STORAGE_KEY,
   saveCurrentGame,
   saveGrimoireIds,
   saveLastPlayers,
+  saveLastSetup,
 } from './storage.js'
 
 afterEach(() => {
   window.localStorage.clear()
+  vi.restoreAllMocks()
 })
 
 describe('web storage', () => {
@@ -121,5 +125,30 @@ describe('web storage', () => {
     } finally {
       Storage.prototype.setItem = origSetItem
     }
+  })
+})
+
+// Intent (improvement 6, "replay keeps the settings"): the last setup is kept on the device, and a
+// stored value the app does not know never reaches the home screen.
+describe('last setup storage', () => {
+  it('ignores unreadable and unknown stored values', () => {
+    expect(loadLastSetup()).toEqual({})
+
+    window.localStorage.setItem(LAST_SETUP_STORAGE_KEY, '{bad')
+    expect(loadLastSetup()).toEqual({})
+
+    window.localStorage.setItem(
+      LAST_SETUP_STORAGE_KEY,
+      JSON.stringify({ mode: 'poker', diceMode: 'virtual', shopEnabled: 'no', extra: 1 })
+    )
+    expect(loadLastSetup()).toEqual({ diceMode: 'virtual' })
+  })
+
+  it('does not throw when the storage is full', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+
+    expect(saveLastSetup({ mode: 'cent-mille' })).toBeNull()
   })
 })

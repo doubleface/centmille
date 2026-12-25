@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { loadLastPlayers, saveLastPlayers } from '../storage/storage.js'
+import { buildStartOptions } from '../game/gameSetup.js'
+import { loadLastPlayers, loadLastSetup, saveLastPlayers } from '../storage/storage.js'
 
 const MIN_PLAYERS = 2
 
@@ -26,12 +27,13 @@ export const SetupScreen = ({
 }) => {
   const [players, setPlayers] = useState(buildInitialPlayers)
   const nextPlayerIdRef = useRef(players.length + 1)
-  const [mode, setMode] = useState('quick-10k')
-  const [redZoneEnabled, setRedZoneEnabled] = useState(true)
-  const [shopEnabled, setShopEnabled] = useState(true)
-  const [escalationEnabled, setEscalationEnabled] = useState(true)
-  const [allowOvershootWin, setAllowOvershootWin] = useState(false)
-  const [diceMode, setDiceMode] = useState('physical')
+  const [lastSetup] = useState(loadLastSetup)
+  const [mode, setMode] = useState(lastSetup.mode ?? 'quick-10k')
+  const [redZoneEnabled, setRedZoneEnabled] = useState(lastSetup.redZoneEnabled ?? true)
+  const [shopEnabled, setShopEnabled] = useState(lastSetup.shopEnabled ?? true)
+  const [escalationEnabled, setEscalationEnabled] = useState(lastSetup.escalationEnabled ?? true)
+  const [allowOvershootWin, setAllowOvershootWin] = useState(lastSetup.allowOvershootWin ?? false)
+  const [diceMode, setDiceMode] = useState(lastSetup.diceMode ?? 'physical')
 
   const handlePlayerChange = (index, value) => {
     setPlayers((previous) =>
@@ -78,14 +80,15 @@ export const SetupScreen = ({
     event.preventDefault()
     if (canStart) {
       saveLastPlayers(trimmedPlayers)
-      const options =
-        mode === 'cent-mille'
-          ? { mode, redZoneEnabled, shopEnabled, escalationEnabled, allowOvershootWin }
-          : mode === 'dix-mille-bonus'
-            ? { mode }
-            : {}
-      if (diceMode === 'virtual') options.diceMode = diceMode
-      if (Object.keys(options).length > 0) {
+      const options = buildStartOptions({
+        mode,
+        diceMode,
+        redZoneEnabled,
+        shopEnabled,
+        escalationEnabled,
+        allowOvershootWin,
+      })
+      if (options) {
         onStart(trimmedPlayers, options)
       } else {
         onStart(trimmedPlayers)
