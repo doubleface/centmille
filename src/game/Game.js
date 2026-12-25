@@ -1130,10 +1130,8 @@ export class Game {
         this.diceMode === 'virtual' ? this.diceTurn.lost : bustOptions.accumulatedPoints
       const savedScore = Math.floor(accumulated / 200) * 100
       const effective = this.turnRules.computeScore(savedScore, this.getEffectiveTurnModifiers())
-      if (this.diceMode !== 'virtual') {
-        this.activeTurnModifiers.assurance = false
-        return this.recordTurn(savedScore)
-      }
+      // Assurance stays set until recordTurn accepts the score: undo and refusals must keep it.
+      if (this.diceMode !== 'virtual') return this.recordTurn(savedScore)
       if (
         this.diceTurn.phase === 'bust' &&
         savedScore > 0 &&
