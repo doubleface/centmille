@@ -70,17 +70,25 @@ export const buildRevealQueue = (actionEvents) => {
   return actionEvents.filter((event) => REVEALABLE_EVENT_TYPES.includes(event.type))
 }
 
-const crossOutRowsAbove = (rows, score) => {
-  for (const [index, row] of rows.entries()) {
-    if (!row.isDowngraded && Number(row.label) > score) {
-      rows[index] = { ...row, isDowngraded: true, bustCount: 0 }
-    }
-  }
-}
+const UNOPENED = '—'
 
-const restoreRowsBelow = (rows, score, rowsBeforeBomb) => {
-  for (const [index, row] of rowsBeforeBomb.entries()) {
-    if (!row.isDowngraded && Number(row.label) < score) rows[index] = row
+const newRow = (label, bustCount = 0) => ({
+  label: String(label),
+  variant: 'normal',
+  isDowngraded: false,
+  bustCount,
+})
+
+const crossOut = (row) => ({ ...row, isDowngraded: true, bustCount: 0 })
+
+// Points won or spent outside a score get no line when they move: the line of the new total is
+// written once a later event, or the player's current score, gives that total.
+const writeMissingLine = (rows, score) => {
+  const isWritten = rows.some((row) => !row.isDowngraded && Number(row.label) === score)
+  if (score > 0 && !isWritten) {
+    const lastRow = rows.at(-1)
+    if (lastRow) rows[rows.length - 1] = { ...lastRow, bustCount: 0 }
+    rows.push(newRow(score, lastRow?.bustCount))
   }
 }
 
@@ -88,71 +96,45 @@ export const buildRowsByPlayer = (snapshot) => {
   if (!snapshot) return {}
 
   const rowsByPlayer = Object.fromEntries(snapshot.players.map((player) => [player.name, []]))
-  // The bomb explodes after the turn's other falls. A card then played against one of those falls
-  // gives back scores the bomb had crossed out, so its lines are kept until the next turn.
-  let rowsBeforeBomb = {}
 
   for (const event of snapshot.events) {
     const rows = rowsByPlayer[event.player] ?? []
 
-    if (event.type === 'score' || event.type === 'bust') rowsBeforeBomb = {}
-
     if (event.type === 'score') {
-      rows.push({
-        label: String(event.cumulative),
-        variant: 'normal',
-        isDowngraded: false,
-        bustCount: 0,
-      })
+      const scoreBeforeTurn = event.cumulative - event.turnScore
+      writeMissingLine(rows, scoreBeforeTurn)
+      // Defences are settled before the next turn, so a score lost by now never comes back: the
+      // same total reached again later gets a line of its own.
+      for (const [index, row] of rows.entries()) {
+        if (!row.isDowngraded && Number(row.label) > scoreBeforeTurn) {
+          // Failures since the fall were marked beside the last line, even a lost one.
+          const isLast = index === rows.length - 1
+          rows[index] = isLast ? { ...row, isDowngraded: true } : crossOut(row)
+        }
+      }
+      rows.push(newRow(event.cumulative))
     }
 
     if (event.type === 'bust') {
       if (rows.length === 0) {
-        rows.push({ label: '—', variant: 'normal', isDowngraded: false, bustCount: 1 })
+        rows.push(newRow(UNOPENED, 1))
       } else {
         const lastRow = rows[rows.length - 1]
         rows[rows.length - 1] = { ...lastRow, bustCount: (lastRow.bustCount ?? 0) + 1 }
       }
     }
 
-    if (event.type === 'downgrade') {
+    if (event.type === 'downgrade' || (event.type === 'bomb-exploded' && event.from > 0)) {
+      writeMissingLine(rows, event.from)
       if (rows.length > 0) {
-        rows[rows.length - 1] = {
-          ...rows[rows.length - 1],
-          isDowngraded: true,
-          bustCount: 0,
-        }
-      }
-    }
-
-    if (event.type === 'bomb-exploded') {
-      rowsBeforeBomb = { [event.player]: [...rows] }
-      crossOutRowsAbove(rows, event.to)
-    }
-
-    if (event.type === 'shield-used' || event.type === 'parachute-used') {
-      const score = event.restoredScore ?? event.score
-      restoreRowsBelow(rows, score, rowsBeforeBomb[event.player] ?? [])
-      // Restoring again on a second card would leave a score uncrossed twice: a parachute may
-      // have written it on a new line since.
-      rowsBeforeBomb[event.player] = []
-    }
-
-    if (event.type === 'shield-used') {
-      // After two falls in one turn, the score given back is not always the last line.
-      const restored = rows.findLastIndex((row) => Number(row.label) === event.restoredScore)
-      if (restored !== -1) {
-        rows[restored] = { ...rows[restored], isDowngraded: false }
+        const lastRow = rows[rows.length - 1]
+        rows[rows.length - 1] =
+          lastRow.label === UNOPENED ? crossOut(lastRow) : { ...lastRow, bustCount: 0 }
       }
     }
 
     if (event.type === 'parachute-used') {
-      rows.push({
-        label: String(event.score),
-        variant: 'normal',
-        isDowngraded: false,
-        bustCount: 0,
-      })
+      rows.push(newRow(event.score))
     }
 
     if (
@@ -170,36 +152,22 @@ export const buildRowsByPlayer = (snapshot) => {
     rowsByPlayer[event.player] = rows
   }
 
-  if (Array.isArray(snapshot.players)) {
-    for (const player of snapshot.players) {
-      const rows = rowsByPlayer[player.name] ?? []
+  for (const player of snapshot.players) {
+    const rows = rowsByPlayer[player.name]
+    writeMissingLine(rows, player.score)
 
-      if (typeof player.score === 'number' && player.score > 0) {
-        const lastActive = rows.findLast((r) => !r.isDowngraded && r.label !== '—')
+    // Read from the last line up: when a total was written twice, only the newer line still counts.
+    const heldScores = new Set(player.checkpointHistory)
+    for (const [index, row] of [...rows.entries()].reverse()) {
+      if (row.label === UNOPENED || row.isDowngraded) continue
+      if (!heldScores.delete(Number(row.label))) rows[index] = crossOut(row)
+    }
 
-        if (!lastActive || Number(lastActive.label) !== player.score) {
-          for (let i = 0; i < rows.length; i++) {
-            if (!rows[i].isDowngraded && rows[i].label !== '—') {
-              rows[i] = { ...rows[i], isDowngraded: true, bustCount: 0 }
-            }
-          }
-          rows.push({
-            label: String(player.score),
-            variant: 'normal',
-            isDowngraded: false,
-            bustCount: player.failedTurnsInRow ?? 0,
-          })
-        }
+    if (typeof player.failedTurnsInRow === 'number' && rows.length > 0) {
+      rows[rows.length - 1] = {
+        ...rows[rows.length - 1],
+        bustCount: player.failedTurnsInRow,
       }
-
-      if (typeof player.failedTurnsInRow === 'number' && rows.length > 0) {
-        rows[rows.length - 1] = {
-          ...rows[rows.length - 1],
-          bustCount: player.failedTurnsInRow,
-        }
-      }
-
-      rowsByPlayer[player.name] = rows
     }
   }
 
