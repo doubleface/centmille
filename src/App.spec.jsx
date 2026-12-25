@@ -9,7 +9,113 @@ import {
   preloadCardImages,
   REVEALABLE_EVENT_TYPES,
 } from './App.jsx'
+import { Game } from './game/Game.js'
 import soundPlayer from './sound/soundPlayer.js'
+
+// Bob holds the bomb and Chloé plays the last turn before it explodes.
+const gameBeforeBomb = ({ bobLines = [3000, 4000, 5000], hand = [], storm = false } = {}) => {
+  const game = new Game(['Alice', 'Bob', 'Chloé'], { mode: 'cent-mille', rng: () => 0.5 })
+  for (const [index, lines] of [[1200], bobLines, [4200]].entries()) {
+    const player = game.players[index]
+    player.hasOpened = true
+    player.score = lines.at(-1)
+    player.checkpointHistory = [0, ...lines]
+    player.previousCheckpointScore = lines.at(-2) ?? 0
+    for (const cumulative of lines) {
+      game.events.push({ type: 'score', player: player.name, turnScore: 0, cumulative })
+    }
+  }
+  game.players[1].hand = [...hand]
+  game.currentPlayerIndex = 2
+  game.turnsPlayedInRound = 2
+  game.bombState = { holderIndex: 1, remainingTableRounds: 1 }
+  if (storm) game.activeTableEvent = { id: 'tempete', remainingTurns: 5 }
+  return game
+}
+const NO_COLLISION = 700
+const COLLISION_WITH_BOB = 800
+
+const defend = (game, cards) => {
+  for (const cardId of cards) {
+    game.resolvePendingInteraction(cardId === 'skip' ? { skip: true } : { cardId })
+  }
+  expect(game.pendingInteractions).toEqual([])
+}
+
+const bobSheet = (game) =>
+  buildRowsByPlayer(game.getSnapshot())
+    .Bob.map((row) => (row.isDowngraded ? `~${row.label}~` : row.label))
+    .join(' ')
+
+describe('score sheet after the bomb', () => {
+  it.each([
+    ['nobody defends', [], '3000 4000 ~5000~'],
+    ['a parachute eases the fall', ['parachute'], '3000 4000 ~5000~ 4500'],
+    ['a shield cancels the fall', ['bouclier'], '3000 4000 5000'],
+  ])('crosses out only the lost score when %s', (_, cards, expected) => {
+    const game = gameBeforeBomb({ hand: cards })
+    game.recordTurn(NO_COLLISION)
+    defend(game, cards)
+
+    expect(bobSheet(game)).toBe(expected)
+
+    game.recordBust()
+    game.recordTurn(600)
+    expect(bobSheet(game)).toBe(`${expected} ${game.players[1].score}`)
+  })
+
+  it('keeps the lost score crossed out when the player reaches it again', () => {
+    const game = gameBeforeBomb()
+    game.recordTurn(NO_COLLISION)
+    game.recordBust()
+    game.recordTurn(1000)
+
+    expect(bobSheet(game)).toBe('3000 4000 ~5000~ 5000')
+  })
+
+  it('crosses out the only score of a player sent back to zero', () => {
+    const game = gameBeforeBomb({ bobLines: [2000] })
+    game.recordTurn(NO_COLLISION)
+
+    expect(game.players[1].score).toBe(0)
+    expect(bobSheet(game)).toBe('~2000~')
+  })
+
+  it.each([
+    [['bouclier', 'parachute'], '3000 4000 ~5000~ 4500'],
+    [['skip', 'parachute'], '3000 ~4000~ ~5000~ 3500'],
+    [['skip', 'bouclier'], '3000 4000 ~5000~'],
+    [['parachute', 'parachute'], '3000 ~4000~ ~5000~ 4000 4300'],
+  ])('follows a collision then the bomb answered with %j', (cards, expected) => {
+    const game = gameBeforeBomb({ hand: cards.filter((cardId) => cardId !== 'skip') })
+    game.recordTurn(COLLISION_WITH_BOB)
+    defend(game, cards)
+
+    expect(bobSheet(game)).toBe(expected)
+  })
+
+  it('uncrosses every score a shield gives back after a storm collision and the bomb', () => {
+    const game = gameBeforeBomb({ hand: ['bouclier'], storm: true })
+    game.recordTurn(COLLISION_WITH_BOB)
+    expect(game.players[1].score).toBe(0)
+    defend(game, ['bouclier'])
+
+    expect(game.players[1].checkpointHistory).toEqual([0, 3000, 4000])
+    expect(bobSheet(game)).toBe('3000 4000 ~5000~')
+  })
+
+  it('leaves the lost score crossed out when a shield blocks a collision in a later turn', () => {
+    const game = gameBeforeBomb()
+    game.recordTurn(NO_COLLISION)
+    game.recordBust()
+    game.recordTurn(1500)
+    game.players[1].hand = ['bouclier']
+    game.recordTurn(600)
+    defend(game, ['bouclier'])
+
+    expect(bobSheet(game)).toBe('3000 4000 ~5000~ 5500')
+  })
+})
 
 describe('buildRowsByPlayer', () => {
   it('bars a score without re-displaying the previous score', () => {
@@ -64,7 +170,7 @@ describe('buildRowsByPlayer', () => {
       events: [
         { type: 'score', player: 'Alice', cumulative: 1200 },
         { type: 'downgrade', player: 'Alice', from: 1200, to: 500 },
-        { type: 'shield-used', player: 'Alice' },
+        { type: 'shield-used', player: 'Alice', restoredScore: 1200 },
       ],
     }
 

@@ -70,13 +70,32 @@ export const buildRevealQueue = (actionEvents) => {
   return actionEvents.filter((event) => REVEALABLE_EVENT_TYPES.includes(event.type))
 }
 
+const crossOutRowsAbove = (rows, score) => {
+  for (const [index, row] of rows.entries()) {
+    if (!row.isDowngraded && Number(row.label) > score) {
+      rows[index] = { ...row, isDowngraded: true, bustCount: 0 }
+    }
+  }
+}
+
+const restoreRowsBelow = (rows, score, rowsBeforeBomb) => {
+  for (const [index, row] of rowsBeforeBomb.entries()) {
+    if (!row.isDowngraded && Number(row.label) < score) rows[index] = row
+  }
+}
+
 export const buildRowsByPlayer = (snapshot) => {
   if (!snapshot) return {}
 
   const rowsByPlayer = Object.fromEntries(snapshot.players.map((player) => [player.name, []]))
+  // The bomb explodes after the turn's other falls. A card then played against one of those falls
+  // gives back scores the bomb had crossed out, so its lines are kept until the next turn.
+  let rowsBeforeBomb = {}
 
   for (const event of snapshot.events) {
     const rows = rowsByPlayer[event.player] ?? []
+
+    if (event.type === 'score' || event.type === 'bust') rowsBeforeBomb = {}
 
     if (event.type === 'score') {
       rows.push({
@@ -106,12 +125,24 @@ export const buildRowsByPlayer = (snapshot) => {
       }
     }
 
+    if (event.type === 'bomb-exploded') {
+      rowsBeforeBomb = { [event.player]: [...rows] }
+      crossOutRowsAbove(rows, event.to)
+    }
+
+    if (event.type === 'shield-used' || event.type === 'parachute-used') {
+      const score = event.restoredScore ?? event.score
+      restoreRowsBelow(rows, score, rowsBeforeBomb[event.player] ?? [])
+      // Restoring again on a second card would leave a score uncrossed twice: a parachute may
+      // have written it on a new line since.
+      rowsBeforeBomb[event.player] = []
+    }
+
     if (event.type === 'shield-used') {
-      if (rows.length > 0) {
-        rows[rows.length - 1] = {
-          ...rows[rows.length - 1],
-          isDowngraded: false,
-        }
+      // After two falls in one turn, the score given back is not always the last line.
+      const restored = rows.findLastIndex((row) => Number(row.label) === event.restoredScore)
+      if (restored !== -1) {
+        rows[restored] = { ...rows[restored], isDowngraded: false }
       }
     }
 
