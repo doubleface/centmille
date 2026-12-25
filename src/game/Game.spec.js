@@ -424,6 +424,128 @@ describe('Game', () => {
     })
   })
 
+  // Intent: a defensive card undoes its fall, not the points won or spent before its window.
+  describe('points won or spent between a fall and its window', () => {
+    const SHIELD = { cardId: 'bouclier' }
+    const PARACHUTE = { cardId: 'parachute' }
+    const SKIP = { skip: true }
+    const BUY_COMMON = { rarity: 'common' }
+
+    const startGame = () => {
+      const game = new Game(['Alice', 'Bob', 'Chloé'], { mode: 'cent-mille', rng: () => 0.99 })
+      game.firstBloodAwarded = true
+      game.modeConfig.periodicTableEventsEnabled = false
+      return game
+    }
+
+    // Alice lands on 20000 exactly (free shield, shop), then the bomb she holds goes off.
+    const shopThenBombWindow = ({ bob = [0, 12000], bobHand = [] } = {}) => {
+      const game = startGame()
+      seat(game.players[0], [0, 12000, 15000, 19500])
+      seat(game.players[1], bob, bobHand)
+      seat(game.players[2], [0, 10000])
+      game.turnsPlayedInRound = 2
+      game.bombState = { holderIndex: 0, remainingTableRounds: 1 }
+      game.recordTurn(500)
+      game.resolveArchitectChoice(game.pendingInteractions[0].choices[0])
+      expect(game.pendingInteractions[0].type).toBe('shop')
+      expect(game.players[0].score).toBe(19500)
+      return game
+    }
+
+    // Alice, a vampire, lands on Le Diable and falls onto the rivals waiting at 66100.
+    const devilThenVampire = (hand, chloe = [0, 50000]) => {
+      const game = startGame()
+      game.crossedGlobalTiers = [20000, 40000, 60000]
+      seat(game.players[0], [0, 60500, 66100], hand)
+      seat(game.players[1], [0, 65000, 66100])
+      seat(game.players[2], chloe)
+      for (const player of game.players) player.highestTierReached = 60000
+      game.players[0].status.vampire = true
+      game.recordTurn(500)
+      return game
+    }
+
+    it.each([
+      ['a card bought, then the shield', BUY_COMMON, SHIELD, [0, 12000, 15000, 19000]],
+      ['a card bought, then no defence', BUY_COMMON, SKIP, [0, 12000, 15000, 18500]],
+      ['nothing bought, then the shield', SKIP, SHIELD, [0, 12000, 15000, 19500, 20000]],
+    ])('shop: %s', (_label, atTheShop, atTheWindow, checkpoints) => {
+      const game = shopThenBombWindow()
+      const alice = game.players[0]
+
+      game.resolvePendingInteraction(atTheShop)
+      game.resolvePendingInteraction(atTheWindow)
+
+      expect(alice.checkpointHistory).toEqual(checkpoints)
+      expect(alice.score).toBe(checkpoints.at(-1))
+      expect(alice.previousCheckpointScore).toBe(checkpoints.at(-2))
+    })
+
+    it('keeps the price paid in a game saved before the shield is used', () => {
+      const game = shopThenBombWindow()
+      game.resolvePendingInteraction(BUY_COMMON)
+      const restored = Game.fromSnapshot(JSON.parse(JSON.stringify(game.getSnapshot())))
+
+      const [use] = restored.resolvePendingInteraction(SHIELD)
+
+      expect(restored.players[0].score).toBe(19000)
+      expect(use).toMatchObject({ type: 'shield-used', restoredScore: 19000 })
+    })
+
+    it('gives back the score and the window when the shield is undone', () => {
+      const game = shopThenBombWindow()
+      game.resolvePendingInteraction(BUY_COMMON)
+      const before = game.getSnapshot()
+
+      game.resolvePendingInteraction(SHIELD)
+      game.undoLastEvent()
+
+      expect(game.getSnapshot()).toEqual(before)
+    })
+
+    it.each([
+      ['the parachute', ['parachute'], PARACHUTE, [0, 60500, 66100, 66900]],
+      ['the shield', ['bouclier'], SHIELD, [0, 60500, 66100, 67100]],
+      ['no defence', ['bouclier'], SKIP, [0, 60500, 66600]],
+    ])('vampire: 500 points drained, then %s', (_label, hand, atTheWindow, checkpoints) => {
+      const game = devilThenVampire(hand)
+      const alice = game.players[0]
+      expect(alice.score).toBe(66600)
+
+      game.resolvePendingInteraction(atTheWindow)
+
+      expect(alice.checkpointHistory).toEqual(checkpoints)
+      expect(alice.score).toBe(checkpoints.at(-1))
+    })
+
+    it('keeps the points drained from every rival', () => {
+      const game = devilThenVampire(['bouclier'], [0, 50000, 66100])
+      expect(game.players[0].score).toBe(67100)
+
+      game.resolvePendingInteraction(SHIELD)
+
+      expect(game.players[0].score).toBe(67600)
+    })
+
+    it('keeps the price paid between two falls, before the second one is taken again', () => {
+      const game = shopThenBombWindow({ bob: [0, 12000, 20000], bobHand: ['miroir'] })
+      const alice = game.players[0]
+      // At 0.84 the rare card on sale is the parachute.
+      game.rng = () => 0.84
+      game.resolvePendingInteraction({ rarity: 'rare' })
+      expect(alice.hand).toEqual(['bouclier', 'parachute'])
+      game.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(alice.score).toBe(15000)
+
+      game.resolvePendingInteraction(SHIELD)
+      expect(game.getSnapshot().pendingInteraction).toMatchObject({ from: 18000, to: 15000 })
+      game.resolvePendingInteraction(PARACHUTE)
+
+      expect(alice.checkpointHistory).toEqual([0, 12000, 15000, 16500])
+    })
+  })
+
   it('bounds persisted undo history and handles invalid restore payloads', () => {
     const game = new Game(['Alice', 'Bob'])
     for (let i = 0; i < 12; i += 1) {
