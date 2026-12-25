@@ -1,7 +1,10 @@
-import { SW_CACHE_VERSION } from './cacheVersion.js'
+// Written into index.html by the build, so it names the cache of the page that is running.
+const pageCacheName = () => document.querySelector('meta[name="sw-cache-name"]')?.content
 
-export const prepopulateShellCache = (cacheName = SW_CACHE_VERSION) => {
+export const prepopulateShellCache = () => {
   if (typeof window === 'undefined' || !('caches' in window)) return Promise.resolve(false)
+  const cacheName = pageCacheName()
+  if (!cacheName) return Promise.resolve(false)
 
   const initialHtml = `<!doctype html>\n${document.documentElement.outerHTML}`
   return window.caches
@@ -48,15 +51,18 @@ export const registerServiceWorker = (onUpdate = null) => {
         notifyUpdate(registration.waiting)
       }
 
-      registration.addEventListener?.('updatefound', () => {
-        const installing = registration.installing
+      const watchInstall = (installing) => {
         if (!installing) return
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
             notifyUpdate(installing)
           }
         })
-      })
+      }
+
+      // The browser's own update check can start installing before register() resolves.
+      watchInstall(registration.installing)
+      registration.addEventListener?.('updatefound', () => watchInstall(registration.installing))
 
       return registration
     })

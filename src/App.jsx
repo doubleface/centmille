@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { EventLogModal } from './components/EventLogModal.jsx'
 import { GameScreen } from './components/GameScreen.jsx'
 import { GrimoireModal } from './components/GrimoireModal.jsx'
@@ -11,7 +11,7 @@ import { formatGameError } from './game/errorMessages.js'
 import { buildFeedEntries } from './game/eventFeed.js'
 import { resolveGameMode } from './game/GameMode.js'
 import { useGame } from './hooks/useGame.js'
-import { SW_UPDATE_EVENT } from './pwa/cacheVersion.js'
+import { getPendingUpdate, subscribeUpdate } from './pwa/updateStore.js'
 import soundPlayer, { playSound } from './sound/soundPlayer.js'
 
 export const preloadCardImages = (cards = CARDS, onProgress = null) => {
@@ -203,7 +203,9 @@ export const App = () => {
   })
   const [isLogOpen, setIsLogOpen] = useState(false)
   const [recentFeed, setRecentFeed] = useState([])
-  const [swUpdateHandler, setSwUpdateHandler] = useState(null)
+  const swUpdate = useSyncExternalStore(subscribeUpdate, getPendingUpdate)
+  // Kept in memory only: the banner returns at the next opening while the update still waits.
+  const [dismissedUpdate, setDismissedUpdate] = useState(null)
   const [isMuted, setIsMuted] = useState(() => soundPlayer.isMuted())
   const [preloadStatus, setPreloadStatus] = useState(() => ({
     loaded: 0,
@@ -215,17 +217,6 @@ export const App = () => {
   useEffect(() => {
     const timer = setTimeout(preloadCardImages, 500, CARDS, setPreloadStatus)
     return () => clearTimeout(timer)
-  }, [])
-
-  useEffect(() => {
-    const handleSwUpdate = (event) => {
-      const applyUpdate = event?.detail?.applyUpdate
-      if (typeof applyUpdate === 'function') {
-        setSwUpdateHandler(() => applyUpdate)
-      }
-    }
-    window.addEventListener(SW_UPDATE_EVENT, handleSwUpdate)
-    return () => window.removeEventListener(SW_UPDATE_EVENT, handleSwUpdate)
   }, [])
 
   const {
@@ -477,7 +468,7 @@ export const App = () => {
 
   return (
     <main>
-      {swUpdateHandler ? (
+      {swUpdate && swUpdate !== dismissedUpdate ? (
         <div className="pwa-update-banner" data-testid="pwa-update-banner" role="status">
           <span>✨ Nouvelle version disponible.</span>
           <div className="pwa-update-banner__actions">
@@ -485,7 +476,7 @@ export const App = () => {
               type="button"
               className="btn btn--primary"
               data-testid="pwa-update-reload"
-              onClick={() => swUpdateHandler()}
+              onClick={() => swUpdate()}
             >
               Recharger
             </button>
@@ -494,7 +485,7 @@ export const App = () => {
               className="event-feed-banner__close"
               data-testid="pwa-update-dismiss"
               aria-label="Fermer la bannière de mise à jour"
-              onClick={() => setSwUpdateHandler(null)}
+              onClick={() => setDismissedUpdate(() => swUpdate)}
             >
               ✕
             </button>
