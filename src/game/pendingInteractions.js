@@ -26,18 +26,26 @@ export function settlePendingInteractions(game) {
   }
 }
 
-// The falls still queued for this player were worked out from the score the card has just
-// changed. Each one is taken again from the new score, so a card acts on its own fall only.
-function replayLaterFalls(game, victimIndex) {
-  const victim = game.players[victimIndex]
+// A card acts on its own fall only, so all that happened to its owner since is taken again,
+// in order, from the score it gives back: the falls still queued, and the points won or
+// spent around them, which are the gap between where one fall ended and the next one began.
+function replaySinceFall(game, interaction, scoreBeforeCard) {
+  const victim = game.players[interaction.victimIndex]
+  const keepPoints = (points) => {
+    if (points !== 0) victim.adjustScore(points)
+  }
+  let scoreAfterFall = interaction.to
   for (const fall of game.pendingInteractions) {
-    if (fall.type !== 'defensive-reaction' || fall.victimIndex !== victimIndex) continue
+    if (fall.type !== 'defensive-reaction' || fall.victimIndex !== interaction.victimIndex) continue
+    keepPoints(fall.from - scoreAfterFall)
+    scoreAfterFall = fall.to
     fall.checkpointHistoryBefore = [...victim.checkpointHistory]
     fall.from = victim.score
     // A game saved by an earlier version has no dropCount.
     victim.dropMultipleCheckpoints(fall.dropCount ?? 1, { floor: game.getPlayerFloor(victim) })
     fall.to = victim.score
   }
+  keepPoints(scoreBeforeCard - scoreAfterFall)
 }
 
 export function validatePendingInteractionChoice(game, interaction, choice = {}) {
@@ -147,11 +155,12 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
         victim.hand.splice(cardIdx, 1)
       }
 
+      const scoreBeforeCard = victim.score
       if (cardId === 'bouclier') {
         victim.checkpointHistory = [...interaction.checkpointHistoryBefore]
         victim.score = victim.checkpointHistory.at(-1) ?? 0
         victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
-        replayLaterFalls(game, interaction.victimIndex)
+        replaySinceFall(game, interaction, scoreBeforeCard)
         actionEvents.push({
           type: 'shield-used',
           player: victim.name,
@@ -163,7 +172,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
         victim.score = victim.checkpointHistory.at(-1) ?? 0
         victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
         victim.dropHalfGap({ floor: game.getPlayerFloor(victim) })
-        replayLaterFalls(game, interaction.victimIndex)
+        replaySinceFall(game, interaction, scoreBeforeCard)
         actionEvents.push({
           type: 'parachute-used',
           player: victim.name,

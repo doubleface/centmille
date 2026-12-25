@@ -115,25 +115,13 @@ describe('Cent Mille Escalade (Recette A)', () => {
     alice.checkpointHistory = [0, 15000, 22000]
     alice.previousCheckpointScore = 15000
     alice.failedTurnsInRow = 2
+    alice.hand = ['parachute']
 
     // 3rd bust drops Alice to floor 20000 (not 15000)
     game.recordBust()
     expect(alice.score).toBe(20000)
 
     // Parachute with floor 20000 keeps Alice >= 20000
-    alice.score = 22000
-    alice.checkpointHistory = [0, 15000, 22000]
-    alice.previousCheckpointScore = 15000
-    alice.hand = ['parachute']
-    game.pendingInteractions.push({
-      type: 'defensive-reaction',
-      victimIndex: 0,
-      attackerIndex: null,
-      from: 22000,
-      to: 20000,
-      checkpointHistoryBefore: [0, 15000, 22000],
-      availableCards: ['parachute'],
-    })
     game.resolvePendingInteraction({ cardId: 'parachute' })
     expect(alice.score).toBe(21000)
 
