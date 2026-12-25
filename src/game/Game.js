@@ -565,6 +565,7 @@ export class Game {
           attackerIndex: attackerIndex ?? null,
           from,
           to,
+          dropCount,
           checkpointHistoryBefore: checkpointsBefore,
           availableCards,
         })
@@ -943,7 +944,6 @@ export class Game {
     const isTreve = this.activeTableEvent?.id === 'treve'
     const directDropCount = this.activeTurnModifiers.sniper || isTempete ? 2 : 1
     const cascadeDropCount = isTempete ? 2 : 1
-    const checkpointsBeforeCollision = this.players.map((p) => [...p.checkpointHistory])
 
     const collisions = applyCollisionChain(this.players, currentPlayerIndex, {
       truce: isTreve,
@@ -1004,7 +1004,8 @@ export class Game {
           attackerIndex: collision.attackerIndex,
           from: collision.from,
           to: collision.to,
-          checkpointHistoryBefore: checkpointsBeforeCollision[collision.victimIndex],
+          dropCount: collision.dropCount,
+          checkpointHistoryBefore: collision.checkpointHistoryBefore,
           availableCards,
         })
       }
@@ -1195,7 +1196,7 @@ export class Game {
       if (this.modeConfig.jokersEnabled) {
         this.handleConsolation(currentPlayerIndex, actionEvents, 'drop')
         const availableCards = player.hand.filter((id) => ['bouclier', 'parachute'].includes(id))
-        if (availableCards.length > 0) {
+        if (availableCards.length > 0 && player.score !== scoreBeforeFailure) {
           this.pendingInteractions.push({
             type: 'defensive-reaction',
             victimIndex: currentPlayerIndex,
@@ -1309,7 +1310,7 @@ export class Game {
           })
           this.handleConsolation(holderIndex, this.events, 'drop')
           const availableCards = holder.hand.filter((id) => ['bouclier', 'parachute'].includes(id))
-          if (availableCards.length > 0) {
+          if (availableCards.length > 0 && from !== to) {
             this.pendingInteractions.push({
               type: 'defensive-reaction',
               victimIndex: holderIndex,

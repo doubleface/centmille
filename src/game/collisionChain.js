@@ -34,6 +34,7 @@ export function applyCollisionChain(players, justValidatedIndex, options = {}) {
       const isDirect = triggerPlayerIndex === justValidatedIndex
       const drops = isDirect ? directDropCount : cascadeDropCount
       const floor = tierFloorEnabled ? (candidate.highestTierReached ?? 0) : 0
+      const checkpointHistoryBefore = [...(candidate.checkpointHistory ?? [])]
 
       if (typeof candidate.dropMultipleCheckpoints === 'function') {
         candidate.dropMultipleCheckpoints(drops, { floor })
@@ -50,6 +51,8 @@ export function applyCollisionChain(players, justValidatedIndex, options = {}) {
           from: previousScore,
           to: candidate.score,
           isDirect,
+          dropCount: drops,
+          checkpointHistoryBefore,
         })
 
         if (candidate.score > 0) {

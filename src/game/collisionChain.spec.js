@@ -33,6 +33,8 @@ describe('applyCollisionChain', () => {
         from: 1200,
         to: 700,
         isDirect: true,
+        dropCount: 1,
+        checkpointHistoryBefore: [0, 700, 1200],
       },
       {
         victimIndex: 1,
@@ -42,6 +44,8 @@ describe('applyCollisionChain', () => {
         from: 700,
         to: 500,
         isDirect: false,
+        dropCount: 1,
+        checkpointHistoryBefore: [0, 500, 700],
       },
     ])
   })
@@ -121,6 +125,8 @@ describe('applyCollisionChain', () => {
         from: 2000,
         to: 500,
         isDirect: true,
+        dropCount: 2,
+        checkpointHistoryBefore: [0, 500, 1200, 2000],
       },
       {
         victimIndex: 2,
@@ -130,6 +136,8 @@ describe('applyCollisionChain', () => {
         from: 500,
         to: 200,
         isDirect: false,
+        dropCount: 1,
+        checkpointHistoryBefore: [0, 200, 500],
       },
     ])
   })
@@ -215,6 +223,8 @@ describe('applyCollisionChain', () => {
         from: 800,
         to: 400,
         isDirect: true,
+        dropCount: 1,
+        checkpointHistoryBefore: [],
       },
     ])
   })

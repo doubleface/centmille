@@ -116,16 +116,16 @@ describe('Game', () => {
     })
   })
 
+  const seat = (player, checkpointHistory, hand = []) => {
+    player.hasOpened = true
+    player.checkpointHistory = checkpointHistory
+    player.score = checkpointHistory.at(-1)
+    player.previousCheckpointScore = checkpointHistory.at(-2) ?? 0
+    player.hand = hand
+  }
+
   // Intent: fix for a defensive window offering a card its owner no longer holds.
   describe('defensive window opened after the hand has changed', () => {
-    const seat = (player, checkpointHistory, hand = []) => {
-      player.hasOpened = true
-      player.checkpointHistory = checkpointHistory
-      player.score = checkpointHistory.at(-1)
-      player.previousCheckpointScore = checkpointHistory.at(-2) ?? 0
-      player.hand = hand
-    }
-
     // rng at 0.99 keeps every fall without a consolation card unless one is due.
     const startGame = () => {
       const game = new Game(['Alice', 'Bob', 'Chloé'], {
@@ -204,6 +204,7 @@ describe('Game', () => {
       game.resolvePendingInteraction({ cardId: 'bouclier' })
 
       expect(bob.hand).toEqual([])
+      expect(bob.score).toBe(4000)
       expect(game.getSnapshot().pendingInteraction).toBeNull()
     })
 
@@ -239,6 +240,187 @@ describe('Game', () => {
       })
 
       expect(restored.getSnapshot().pendingInteraction).toBeNull()
+    })
+  })
+
+  // Intent: a second fall in one turn must not turn a defensive card into a loss of points.
+  describe('two falls of the same player in one turn', () => {
+    const SHIELD = { cardId: 'bouclier' }
+    const PARACHUTE = { cardId: 'parachute' }
+    const SKIP = { skip: true }
+
+    // rng at 0.99 keeps every fall without a consolation card.
+    const startGame = (bobCheckpoints, hand, names = ['Alice', 'Bob', 'Chloé']) => {
+      const game = new Game(names, { mode: 'cent-mille', rng: () => 0.99 })
+      game.firstBloodAwarded = true
+      game.modeConfig.periodicTableEventsEnabled = false
+      seat(game.players[0], [200])
+      seat(game.players[1], bobCheckpoints, hand)
+      seat(game.players[2], [4200])
+      return game
+    }
+
+    const armBomb = (game, currentPlayerIndex) => {
+      game.currentPlayerIndex = currentPlayerIndex
+      game.turnsPlayedInRound = game.players.length - 1
+      game.bombState = { holderIndex: 1, remainingTableRounds: 1 }
+      return game
+    }
+
+    const collisionThenBomb = (hand) => {
+      const game = armBomb(startGame([0, 3000, 4000, 5000], hand), 2)
+      game.recordTurn(800)
+      return game
+    }
+
+    const thirdFailureThenBomb = (hand) => {
+      const game = armBomb(startGame([0, 3000, 4000, 5000], hand), 1)
+      game.players[1].failedTurnsInRow = 2
+      game.recordBust()
+      return game
+    }
+
+    const openWindow = (game) => {
+      const { pendingInteraction } = game.getSnapshot()
+      return pendingInteraction && [pendingInteraction.from, pendingInteraction.to]
+    }
+
+    describe.each([
+      ['a collision then the bomb', collisionThenBomb],
+      ['a third failure then the bomb', thirdFailureThenBomb],
+    ])('%s', (_label, fallTwice) => {
+      it.each([
+        ['shield then parachute', SHIELD, 4000, [5000, 4000], PARACHUTE, [0, 3000, 4000, 4500]],
+        ['parachute then shield', PARACHUTE, 4000, [4500, 4000], SHIELD, [0, 3000, 4000, 4500]],
+        ['shield on the second fall only', SKIP, 3000, [4000, 3000], SHIELD, [0, 3000, 4000]],
+        ['parachute on the second fall only', SKIP, 3000, [4000, 3000], PARACHUTE, [0, 3000, 3500]],
+      ])('%s', (_cards, first, scoreAfterFirst, secondWindow, second, checkpoints) => {
+        const game = fallTwice(['bouclier', 'parachute'])
+        const bob = game.players[1]
+        expect(bob.score).toBe(3000)
+        expect(openWindow(game)).toEqual([5000, 4000])
+
+        game.resolvePendingInteraction(first)
+        expect(bob.score).toBe(scoreAfterFirst)
+        expect(openWindow(game)).toEqual(secondWindow)
+
+        game.resolvePendingInteraction(second)
+        expect(bob.checkpointHistory).toEqual(checkpoints)
+        expect(bob.score).toBe(checkpoints.at(-1))
+        expect(bob.previousCheckpointScore).toBe(checkpoints.at(-2))
+        expect(openWindow(game)).toBeNull()
+      })
+
+      it('needs two shields to cancel both falls', () => {
+        const game = fallTwice(['bouclier', 'bouclier'])
+
+        const [firstUse] = game.resolvePendingInteraction(SHIELD)
+        expect(firstUse).toMatchObject({ type: 'shield-used', restoredScore: 4000 })
+        const [secondUse] = game.resolvePendingInteraction(SHIELD)
+
+        expect(secondUse).toMatchObject({ type: 'shield-used', restoredScore: 5000 })
+        expect(game.players[1].checkpointHistory).toEqual([0, 3000, 4000, 5000])
+      })
+    })
+
+    it('gives both windows back when the first card is undone', () => {
+      const game = collisionThenBomb(['bouclier', 'parachute'])
+      const before = game.getSnapshot()
+
+      game.resolvePendingInteraction(SHIELD)
+      game.undoLastEvent()
+
+      expect(game.getSnapshot()).toEqual(before)
+    })
+
+    it.each([
+      ['this version', (fall) => fall],
+      ['an earlier version', ({ dropCount: _dropCount, ...fall }) => fall],
+    ])('works on a game saved between the two windows by %s', (_label, asSaved) => {
+      const saved = collisionThenBomb(['bouclier', 'parachute']).getSnapshot()
+      const restored = Game.fromSnapshot(
+        JSON.parse(
+          JSON.stringify({ ...saved, pendingInteractions: saved.pendingInteractions.map(asSaved) })
+        )
+      )
+
+      restored.resolvePendingInteraction(SHIELD)
+      restored.resolvePendingInteraction(PARACHUTE)
+
+      expect(restored.players[1].score).toBe(4500)
+    })
+
+    it('opens no window for a bomb that costs nothing', () => {
+      const game = armBomb(startGame([0, 5000], ['bouclier', 'parachute']), 2)
+      game.recordTurn(800)
+      expect(game.players[1].score).toBe(0)
+
+      game.resolvePendingInteraction(SHIELD)
+
+      expect(game.players[1].score).toBe(5000)
+      expect(openWindow(game)).toBeNull()
+    })
+
+    it('opens no window for a third failure at zero', () => {
+      const game = startGame([0], ['bouclier'])
+      game.currentPlayerIndex = 1
+      game.players[1].failedTurnsInRow = 2
+
+      game.recordBust()
+
+      expect(openWindow(game)).toBeNull()
+      expect(game.players[1].hand).toEqual(['bouclier'])
+    })
+
+    it('treats two falls of one collision chain as two falls', () => {
+      const names = ['Alice', 'Bob', 'Chloé', 'David']
+      const game = startGame([0, 3000, 4000, 5000], [], names)
+      seat(game.players[3], [0, 3500, 4000, 5000], ['bouclier', 'parachute'])
+      game.currentPlayerIndex = 2
+      game.recordTurn(800)
+      const david = game.players[3]
+      expect(david.score).toBe(3500)
+
+      game.resolvePendingInteraction(SKIP)
+      expect(openWindow(game)).toEqual([4000, 3500])
+      game.resolvePendingInteraction(SHIELD)
+
+      expect(david.checkpointHistory).toEqual([0, 3500, 4000])
+    })
+
+    it('takes a two-checkpoint fall again in full', () => {
+      const names = ['Alice', 'Bob', 'Chloé', 'David']
+      const game = startGame([0, 1000, 4000, 5000], [], names)
+      const hand = ['bouclier', 'parachute']
+      seat(game.players[3], [0, 500, 700, 1000, 3000, 5000], hand)
+      game.activeTableEvent = { id: 'tempete', remainingTurns: 9 }
+      game.currentPlayerIndex = 2
+      game.recordTurn(800)
+      const david = game.players[3]
+      expect(david.score).toBe(500)
+
+      game.resolvePendingInteraction(SHIELD)
+
+      expect(openWindow(game)).toEqual([5000, 1000])
+      expect(david.checkpointHistory).toEqual([0, 500, 700, 1000])
+    })
+
+    it('keeps a fall sent back by the mirror when its victim defends an earlier one', () => {
+      const game = startGame([0, 4000, 5000], ['miroir'])
+      seat(game.players[2], [0, 2000, 4200], ['bouclier'])
+      game.currentPlayerIndex = 2
+      game.turnsPlayedInRound = 2
+      game.bombState = { holderIndex: 2, remainingTableRounds: 1 }
+      game.recordTurn(800)
+      const chloe = game.players[2]
+      expect(chloe.score).toBe(4200)
+
+      game.resolvePendingInteraction({ cardId: 'miroir' })
+      expect(chloe.score).toBe(2000)
+      game.resolvePendingInteraction(SHIELD)
+
+      expect(chloe.checkpointHistory).toEqual([0, 2000, 4200])
+      expect(openWindow(game)).toBeNull()
     })
   })
 

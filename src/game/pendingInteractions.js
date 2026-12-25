@@ -26,6 +26,20 @@ export function settlePendingInteractions(game) {
   }
 }
 
+// The falls still queued for this player were worked out from the score the card has just
+// changed. Each one is taken again from the new score, so a card acts on its own fall only.
+function replayLaterFalls(game, victimIndex) {
+  const victim = game.players[victimIndex]
+  for (const fall of game.pendingInteractions) {
+    if (fall.type !== 'defensive-reaction' || fall.victimIndex !== victimIndex) continue
+    fall.checkpointHistoryBefore = [...victim.checkpointHistory]
+    fall.from = victim.score
+    // A game saved by an earlier version has no dropCount.
+    victim.dropMultipleCheckpoints(fall.dropCount ?? 1, { floor: game.getPlayerFloor(victim) })
+    fall.to = victim.score
+  }
+}
+
 export function validatePendingInteractionChoice(game, interaction, choice = {}) {
   switch (interaction.type) {
     case 'architect': {
@@ -137,6 +151,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
         victim.checkpointHistory = [...interaction.checkpointHistoryBefore]
         victim.score = victim.checkpointHistory.at(-1) ?? 0
         victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
+        replayLaterFalls(game, interaction.victimIndex)
         actionEvents.push({
           type: 'shield-used',
           player: victim.name,
@@ -148,6 +163,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
         victim.score = victim.checkpointHistory.at(-1) ?? 0
         victim.previousCheckpointScore = victim.checkpointHistory.at(-2) ?? 0
         victim.dropHalfGap({ floor: game.getPlayerFloor(victim) })
+        replayLaterFalls(game, interaction.victimIndex)
         actionEvents.push({
           type: 'parachute-used',
           player: victim.name,
@@ -192,7 +208,6 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
             const isTempete = game.activeTableEvent?.id === 'tempete'
             const isTreve = game.activeTableEvent?.id === 'treve'
             const cascadeDropCount = isTempete ? 2 : 1
-            const checkpointsBeforeCascade = game.players.map((p) => [...p.checkpointHistory])
             const cascades = applyCollisionChain(game.players, interaction.attackerIndex, {
               truce: isTreve,
               directDropCount: cascadeDropCount,
@@ -218,7 +233,8 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
                   attackerIndex: cascade.attackerIndex,
                   from: cascade.from,
                   to: cascade.to,
-                  checkpointHistoryBefore: checkpointsBeforeCascade[cascade.victimIndex],
+                  dropCount: cascade.dropCount,
+                  checkpointHistoryBefore: cascade.checkpointHistoryBefore,
                   availableCards: victimDefensive,
                 })
               }
