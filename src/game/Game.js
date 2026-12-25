@@ -19,7 +19,7 @@ import { checkMagicNumber } from './magicNumbers.js'
 import { PlayerState } from './PlayerState.js'
 import {
   applyPendingInteractionChoice,
-  settleHandOverflow,
+  settlePendingInteractions,
   validatePendingInteractionChoice,
 } from './pendingInteractions.js'
 import { TurnRules } from './TurnRules.js'
@@ -1098,6 +1098,7 @@ export class Game {
 
     this.diceCarry = assuranceSave ? null : this.createDiceCarry(effectiveScore / turnMultiplier)
     this.advanceTurn()
+    settlePendingInteractions(this)
 
     return actionEvents
   }
@@ -1218,6 +1219,7 @@ export class Game {
     })
 
     this.advanceTurn()
+    settlePendingInteractions(this)
 
     return actionEvents
   }
@@ -1385,7 +1387,7 @@ export class Game {
     this.pendingInteractions.shift()
     const actionEvents = []
     applyPendingInteractionChoice(this, interaction, choice, actionEvents)
-    settleHandOverflow(this)
+    settlePendingInteractions(this)
 
     this.events.push(...actionEvents)
     this.undoStack.push({

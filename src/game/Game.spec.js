@@ -116,6 +116,132 @@ describe('Game', () => {
     })
   })
 
+  // Intent: fix for a defensive window offering a card its owner no longer holds.
+  describe('defensive window opened after the hand has changed', () => {
+    const seat = (player, checkpointHistory, hand = []) => {
+      player.hasOpened = true
+      player.checkpointHistory = checkpointHistory
+      player.score = checkpointHistory.at(-1)
+      player.previousCheckpointScore = checkpointHistory.at(-2) ?? 0
+      player.hand = hand
+    }
+
+    // rng at 0.99 keeps every fall without a consolation card unless one is due.
+    const startGame = () => {
+      const game = new Game(['Alice', 'Bob', 'Chloé'], {
+        mode: 'cent-mille',
+        periodicTableEventInterval: 1,
+        rng: () => 0.99,
+      })
+      game.firstBloodAwarded = true
+      game.modeConfig.allowedTableEventIds = ['mutinerie']
+      return game
+    }
+
+    const fallWithFullHand = (hand) => {
+      const game = startGame()
+      const [alice, bob, chloe] = game.players
+      seat(alice, [1000])
+      seat(bob, [1200, 1800], hand)
+      seat(chloe, [3000])
+      bob.unrewardedDrops = 2
+      game.recordTurn(800)
+      return game
+    }
+
+    it('does not open for a shield discarded in the overflow window', () => {
+      const game = fallWithFullHand(['bouclier', 'doubleur', 'arrondi'])
+      const bob = game.players[1]
+      expect(game.getSnapshot().pendingInteraction.type).toBe('hand-overflow')
+
+      game.resolveHandOverflow('bouclier')
+
+      expect(game.getSnapshot().pendingInteraction).toBeNull()
+      expect(() => game.resolvePendingInteraction({ cardId: 'bouclier' })).toThrow(
+        'No pending interaction to resolve'
+      )
+      expect(bob.score).toBe(1200)
+    })
+
+    it('offers the shield again once its discard is undone', () => {
+      const game = fallWithFullHand(['bouclier', 'doubleur', 'arrondi'])
+      game.resolveHandOverflow('bouclier')
+
+      game.undoLastEvent()
+      game.resolveHandOverflow('doubleur')
+
+      expect(game.getSnapshot().pendingInteraction.availableCards).toEqual(['bouclier'])
+      game.resolvePendingInteraction({ cardId: 'bouclier' })
+      expect(game.players[1].score).toBe(1800)
+    })
+
+    it('still offers the other defence when only the shield was discarded', () => {
+      const game = fallWithFullHand(['bouclier', 'parachute', 'arrondi'])
+
+      game.resolveHandOverflow('bouclier')
+
+      expect(game.getSnapshot().pendingInteraction.availableCards).toEqual(['parachute'])
+      expect(() => game.resolvePendingInteraction({ cardId: 'bouclier' })).toThrow(
+        'Invalid defensive card: bouclier'
+      )
+      game.resolvePendingInteraction({ cardId: 'parachute' })
+      expect(game.players[1].score).toBe(1500)
+    })
+
+    it('spends a single shield on one fall only', () => {
+      const game = startGame()
+      const [alice, bob, chloe] = game.players
+      seat(alice, [200])
+      seat(bob, [3000, 4000, 5000], ['bouclier'])
+      seat(chloe, [4200])
+      game.currentPlayerIndex = 2
+      game.turnsPlayedInRound = 2
+      game.modeConfig.periodicTableEventsEnabled = false
+      game.bombState = { holderIndex: 1, remainingTableRounds: 1 }
+
+      game.recordTurn(800)
+      expect(game.pendingInteractions).toHaveLength(2)
+      game.resolvePendingInteraction({ cardId: 'bouclier' })
+
+      expect(bob.hand).toEqual([])
+      expect(game.getSnapshot().pendingInteraction).toBeNull()
+    })
+
+    it.each([
+      ['scored', (game) => game.recordTurn(700)],
+      ['failed', (game) => game.recordBust()],
+    ])('does not open for a shield stolen at the end of a %s turn', (_label, playTurn) => {
+      const game = startGame()
+      const [alice, bob, chloe] = game.players
+      seat(alice, [200])
+      seat(bob, [8000, 9000], ['bouclier'])
+      seat(chloe, [4200])
+      game.currentPlayerIndex = 2
+      game.turnsPlayedInRound = 2
+      game.bombState = { holderIndex: 1, remainingTableRounds: 1 }
+
+      playTurn(game)
+
+      expect(bob.score).toBe(8000)
+      expect(alice.hand).toEqual(['bouclier'])
+      expect(game.getSnapshot().pendingInteraction).toBeNull()
+    })
+
+    it('closes the stale window of a game saved before the fix', () => {
+      const saved = fallWithFullHand(['bouclier', 'doubleur', 'arrondi']).getSnapshot()
+      const stale = saved.pendingInteractions.find(({ type }) => type === 'defensive-reaction')
+      saved.players[1].hand = ['doubleur', 'arrondi', 'troc']
+
+      const restored = Game.fromSnapshot({
+        ...saved,
+        pendingInteractions: [stale],
+        pendingInteraction: stale,
+      })
+
+      expect(restored.getSnapshot().pendingInteraction).toBeNull()
+    })
+  })
+
   it('bounds persisted undo history and handles invalid restore payloads', () => {
     const game = new Game(['Alice', 'Bob'])
     for (let i = 0; i < 12; i += 1) {

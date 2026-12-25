@@ -1,6 +1,6 @@
 import { newDiceTurn, restoreDiceTurn } from './DiceTurn.js'
 import { PlayerState } from './PlayerState.js'
-import { settleHandOverflow } from './pendingInteractions.js'
+import { settlePendingInteractions } from './pendingInteractions.js'
 
 export function serializeGame(game) {
   const winnerIndex = game.winner ? game.players.indexOf(game.winner) : null
@@ -154,7 +154,7 @@ export function deserializeGame(GameClass, snapshot) {
   game.welcomeCardGivenTo = Array.isArray(snapshot.welcomeCardGivenTo)
     ? [...snapshot.welcomeCardGivenTo]
     : []
-  settleHandOverflow(game)
+  settlePendingInteractions(game)
 
   return game
 }
