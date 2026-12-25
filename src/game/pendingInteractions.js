@@ -2,6 +2,22 @@ import { applyCollisionChain } from './collisionChain.js'
 
 const SHOP_COSTS = { common: 1000, rare: 2000, legendary: 4000 }
 
+// A queued hand overflow goes stale when an earlier window changes the hand, so it is
+// re-read when it reaches the head of the queue.
+export function settleHandOverflow(game) {
+  const queue = game.pendingInteractions
+  while (queue[0]?.type === 'hand-overflow') {
+    const [interaction] = queue
+    const player = game.players[interaction.playerIndex]
+    if (player.hand.length >= game.modeConfig.handLimit) {
+      interaction.choices = [...player.hand, interaction.incomingCardId]
+      return
+    }
+    player.hand.push(interaction.incomingCardId)
+    queue.shift()
+  }
+}
+
 export function validatePendingInteractionChoice(game, interaction, choice = {}) {
   switch (interaction.type) {
     case 'architect': {
@@ -83,10 +99,7 @@ export function applyPendingInteractionChoice(game, interaction, choice = {}, ac
           cardId: discardId,
         })
       } else {
-        const idx = player.hand.indexOf(discardId)
-        if (idx !== -1) {
-          player.hand.splice(idx, 1)
-        }
+        player.hand.splice(player.hand.indexOf(discardId), 1)
         player.hand.push(interaction.incomingCardId)
         actionEvents.push({
           type: 'card-discarded',

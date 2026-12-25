@@ -19,6 +19,103 @@ describe('Game', () => {
     expect(seeded.discoveredIds).toEqual(['card:bouclier', 'magic:jackpot'])
   })
 
+  // Intent: fix for undoing a turn that lifted the curse for good.
+  it('keeps the curse when the cursed turn is undone', () => {
+    const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+    game.players[0].status.cursed = true
+
+    game.recordTurn(800)
+    expect(game.players[0].status.cursed).toBe(false)
+
+    game.undoLastEvent()
+    expect(game.players[0].status.cursed).toBe(true)
+  })
+
+  // Intent: same fix, a refused score must not lift the curse either.
+  it('keeps the curse when the cursed turn is refused', () => {
+    const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+    game.players[0].status.cursed = true
+
+    expect(() => game.recordTurn(550)).toThrow('Cannot stop on a non-multiple of 100')
+    expect(game.players[0].status.cursed).toBe(true)
+  })
+
+  // Intent: fix for two overflow windows in a row leaving one card too many.
+  describe('two hand overflows in a row', () => {
+    const overflowTwice = () => {
+      const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+      for (const cardId of ['bouclier', 'doubleur', 'arrondi', 'gel', 'sniper']) {
+        game.giveCardToPlayer(0, cardId)
+      }
+      return game
+    }
+
+    it('offers only cards still held in the second window', () => {
+      const game = overflowTwice()
+
+      game.resolveHandOverflow('bouclier')
+
+      expect(game.getSnapshot().pendingInteraction.choices).toEqual([
+        'doubleur',
+        'arrondi',
+        'gel',
+        'sniper',
+      ])
+      expect(() => game.resolveHandOverflow('bouclier')).toThrow(
+        'Invalid card choice to discard: bouclier'
+      )
+      game.resolveHandOverflow('doubleur')
+      expect(game.players[0].hand).toEqual(['arrondi', 'gel', 'sniper'])
+    })
+
+    it('refreshes the stale choices of a game saved before the fix', () => {
+      const game = overflowTwice()
+      game.resolveHandOverflow('bouclier')
+      const saved = game.getSnapshot()
+      const stale = { ...saved.pendingInteractions[0] }
+      stale.choices = ['bouclier', 'doubleur', 'arrondi', 'sniper']
+
+      const restored = Game.fromSnapshot({
+        ...saved,
+        pendingInteractions: [stale],
+        pendingInteraction: stale,
+      })
+
+      expect(restored.getSnapshot().pendingInteraction.choices).toEqual([
+        'doubleur',
+        'arrondi',
+        'gel',
+        'sniper',
+      ])
+    })
+
+    it('adds the card without a window when a reaction has freed a slot', () => {
+      const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+      for (const cardId of ['bouclier', 'doubleur', 'arrondi']) {
+        game.giveCardToPlayer(0, cardId)
+      }
+      game.pendingInteractions.push({
+        type: 'defensive-reaction',
+        victimIndex: 0,
+        attackerIndex: null,
+        from: 2000,
+        to: 1000,
+        checkpointHistoryBefore: [1000, 2000],
+        availableCards: ['bouclier'],
+      })
+      game.giveCardToPlayer(0, 'gel')
+
+      game.resolvePendingInteraction({ cardId: 'bouclier' })
+
+      expect(game.players[0].hand).toEqual(['doubleur', 'arrondi', 'gel'])
+      expect(game.getSnapshot().pendingInteraction).toBeNull()
+
+      game.undoLastEvent()
+      expect(game.players[0].hand).toEqual(['bouclier', 'doubleur', 'arrondi'])
+      expect(game.pendingInteractions).toHaveLength(2)
+    })
+  })
+
   it('bounds persisted undo history and handles invalid restore payloads', () => {
     const game = new Game(['Alice', 'Bob'])
     for (let i = 0; i < 12; i += 1) {

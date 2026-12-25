@@ -64,6 +64,18 @@ describe('App collision review', () => {
     window.HTMLElement.prototype.scrollTo = scrollToMock
   })
 
+  // Intent: fix for restarting a game calling a setter that no longer exists.
+  it('restarts from the corner menu without raising an error', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menu de la partie' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Recommencer la partie/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+
+    expect(mockResetGame).toHaveBeenCalled()
+    expect(screen.queryByText(/is not defined/)).toBeNull()
+  })
+
   it('shows downgrade steps one by one before continuing', () => {
     mockRecordTurn.mockReturnValue([
       { type: 'score', player: 'Alice', cumulative: 1500 },

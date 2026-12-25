@@ -347,6 +347,8 @@ describe('RevealModal', () => {
       const onResolveInteraction = vi.fn()
       const pendingInteraction = {
         type: 'hand-overflow',
+        player: 'Alice',
+        incomingCardId: 'bouclier',
         choices: ['arrondi', 'doubleur', 'gel', 'bouclier'],
       }
 
@@ -357,10 +359,14 @@ describe('RevealModal', () => {
         />
       )
 
-      expect(screen.getByText('✋ Main pleine')).toBeTruthy()
+      // Intent: the window says whose hand and which card, and "Main pleine" stays a dice term.
+      expect(screen.getByText('✋ Trop de cartes')).toBeTruthy()
       expect(
-        screen.getByText(/Main pleine \(max 3 cartes\) : choisissez quelle carte défausser/)
+        screen.getByText(
+          'Alice reçoit « 🛡️ Le Bouclier » mais ne peut garder que 3 cartes : choisissez quelle carte défausser'
+        )
       ).toBeTruthy()
+      expect(screen.queryByText(/Main pleine/)).toBeNull()
 
       const discardBtn = screen.getByTestId('discard-arrondi')
       fireEvent.click(discardBtn)
@@ -372,15 +378,36 @@ describe('RevealModal', () => {
     it('adapts hand-overflow description to handLimit in dix-mille-bonus mode', () => {
       const pendingInteraction = {
         type: 'hand-overflow',
+        player: 'Alice',
+        incomingCardId: 'gel',
         choices: ['arrondi', 'doubleur', 'gel'],
       }
 
       render(<RevealModal pendingInteraction={pendingInteraction} mode="dix-mille-bonus" />)
 
-      expect(screen.getByText('✋ Main pleine')).toBeTruthy()
-      expect(
-        screen.getByText(/Main pleine \(max 2 cartes\) : choisissez quelle carte défausser/)
-      ).toBeTruthy()
+      expect(screen.getByText(/ne peut garder que 2 cartes/)).toBeTruthy()
+    })
+
+    // Intent: fix for two identical cards raising React key errors.
+    it.each([
+      [
+        'hand-overflow',
+        { type: 'hand-overflow', incomingCardId: 'gel', choices: ['gel', 'doubleur', 'gel'] },
+        'discard-gel',
+      ],
+      [
+        'defensive-reaction',
+        { type: 'defensive-reaction', availableCards: ['bouclier', 'bouclier'] },
+        'defensive-card-bouclier',
+      ],
+    ])('renders two identical cards without a React error in %s', (_type, interaction, testId) => {
+      const consoleError = vi.spyOn(console, 'error')
+
+      render(<RevealModal pendingInteraction={interaction} players={dummyPlayers} />)
+
+      expect(screen.getAllByTestId(testId)).toHaveLength(2)
+      expect(consoleError).not.toHaveBeenCalled()
+      consoleError.mockRestore()
     })
 
     it('handles defensive-reaction interaction with choice or skip', () => {
