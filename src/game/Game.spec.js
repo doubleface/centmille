@@ -1174,6 +1174,60 @@ describe('Game', () => {
       expect(alice.score).toBe(1200)
     })
 
+    describe('Assurance with physical dice', () => {
+      const makeAssuredGame = ({ score = 0 } = {}) => {
+        const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
+        if (score > 0) game.players[0].validateTurn(score)
+        game.players[0].hand = ['assurance']
+        game.playCard('assurance')
+        return game
+      }
+
+      it('is active again after undoing the turn it saved, and saves half once more', () => {
+        const game = makeAssuredGame({ score: 1000 })
+        const before = game.getSnapshot()
+
+        game.recordBust({ accumulatedPoints: 500 })
+        expect(game.players[0].score).toBe(1200)
+        expect(game.activeTurnModifiers.assurance).toBe(false)
+
+        expect(game.undoLastEvent()).toEqual(before)
+        expect(game.activeTurnModifiers.assurance).toBe(true)
+
+        game.recordBust({ accumulatedPoints: 500 })
+        expect(game.players[0].score).toBe(1200)
+      })
+
+      it.each([
+        ['below the opening score', 0, 600, /Cannot open below 500/, 1200, 600],
+        ['above the target score', 99800, 600, /Cannot overshoot 100000/, 200, 99900],
+      ])('stays active when the saved score is refused %s', (_, score, refused, message, corrected, expected) => {
+        const game = makeAssuredGame({ score })
+        const before = game.getSnapshot()
+
+        expect(() => game.recordBust({ accumulatedPoints: refused })).toThrow(message)
+        expect(game.getSnapshot()).toEqual(before)
+
+        game.recordBust({ accumulatedPoints: corrected })
+        expect(game.players[0].score).toBe(expected)
+        expect(game.players[0].failedTurnsInRow).toBe(0)
+      })
+
+      it('is active again after undoing the failure of a saved score that missed the Contrat', () => {
+        const game = makeAssuredGame({ score: 1000 })
+        game.players[0].hand = ['contrat']
+        game.playCard('contrat', { targetScore: 500 })
+        const before = game.getSnapshot()
+
+        game.recordBust({ accumulatedPoints: 600 })
+        expect(game.players[0].failedTurnsInRow).toBe(1)
+        expect(game.activeTurnModifiers.assurance).toBe(false)
+
+        expect(game.undoLastEvent()).toEqual(before)
+        expect(game.activeTurnModifiers.assurance).toBe(true)
+      })
+    })
+
     it('resolves active bets on bust and awards 1000 pts to better', () => {
       const game = new Game(['Alice', 'Bob'], { mode: 'cent-mille' })
       const [alice] = game.players
