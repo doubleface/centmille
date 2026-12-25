@@ -10,9 +10,11 @@ import { CARDS } from './game/cardsCatalog.js'
 import { formatGameError } from './game/errorMessages.js'
 import { buildFeedEntries } from './game/eventFeed.js'
 import { resolveGameMode } from './game/GameMode.js'
+import { buildStartOptions, readGameSetup } from './game/gameSetup.js'
 import { useGame } from './hooks/useGame.js'
 import { getPendingUpdate, subscribeUpdate } from './pwa/updateStore.js'
 import soundPlayer, { playSound } from './sound/soundPlayer.js'
+import { saveLastSetup } from './storage/storage.js'
 
 export const preloadCardImages = (cards = CARDS, onProgress = null) => {
   if (typeof window === 'undefined' || typeof window.Image !== 'function') return
@@ -243,6 +245,11 @@ export const App = () => {
     [grimoireIds, snapshot?.discoveredIds]
   )
 
+  // Read from the game itself, so a dice switch from the corner menu is remembered too.
+  useEffect(() => {
+    if (snapshot) saveLastSetup(readGameSetup(snapshot))
+  }, [snapshot])
+
   const players = snapshot ? snapshot.players.map((player) => player.name) : []
   const hasGame = players.length >= 2
 
@@ -307,19 +314,7 @@ export const App = () => {
   const handleReplay = () => {
     if (!snapshot) return
     const replayPlayers = snapshot.players.map((player) => player.name)
-    if (mode === 'cent-mille') {
-      handleStart(replayPlayers, {
-        mode: 'cent-mille',
-        redZoneEnabled: Boolean(snapshot.redZoneEnabled),
-        shopEnabled: Boolean(snapshot.shopEnabled),
-        escalationEnabled: Boolean(snapshot.escalationEnabled),
-        allowOvershootWin: Boolean(snapshot.allowOvershootWin),
-      })
-    } else if (mode === 'dix-mille-bonus') {
-      handleStart(replayPlayers, { mode: 'dix-mille-bonus' })
-    } else {
-      handleStart(replayPlayers)
-    }
+    handleStart(replayPlayers, buildStartOptions(readGameSetup(snapshot)))
   }
 
   const handleRecordTurn = (turnScore, turnOptions) => {

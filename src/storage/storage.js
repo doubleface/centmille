@@ -1,6 +1,16 @@
 const STORAGE_KEY = 'centmille:current-game'
 const GRIMOIRE_STORAGE_KEY = 'centmille:grimoire'
 const LAST_PLAYERS_STORAGE_KEY = 'centmille:last-players'
+const LAST_SETUP_STORAGE_KEY = 'centmille:last-setup'
+
+const SETUP_VALUES = {
+  mode: ['quick-10k', 'dix-mille-bonus', 'cent-mille'],
+  diceMode: ['physical', 'virtual'],
+  redZoneEnabled: [true, false],
+  shopEnabled: [true, false],
+  escalationEnabled: [true, false],
+  allowOvershootWin: [true, false],
+}
 
 const getStorage = () => {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -141,4 +151,37 @@ export const saveLastPlayers = (names) => {
   return cleaned
 }
 
-export { GRIMOIRE_STORAGE_KEY, LAST_PLAYERS_STORAGE_KEY, STORAGE_KEY }
+const keepKnownSettings = (setup) =>
+  Object.fromEntries(
+    Object.entries(SETUP_VALUES)
+      .filter(([key, values]) => values.includes(setup?.[key]))
+      .map(([key]) => [key, setup[key]])
+  )
+
+export const loadLastSetup = () => {
+  const storage = getStorage()
+  if (!storage) return {}
+
+  try {
+    return keepKnownSettings(JSON.parse(storage.getItem(LAST_SETUP_STORAGE_KEY)))
+  } catch {
+    return {}
+  }
+}
+
+// Merged over the stored setup: a 10 000 game has no Cent Mille options and must not erase them.
+export const saveLastSetup = (setup) => {
+  const storage = getStorage()
+  if (!storage) return null
+
+  const merged = { ...loadLastSetup(), ...keepKnownSettings(setup) }
+  try {
+    storage.setItem(LAST_SETUP_STORAGE_KEY, JSON.stringify(merged))
+  } catch {
+    // A full storage must not crash a running game over a home screen preference.
+    return null
+  }
+  return merged
+}
+
+export { GRIMOIRE_STORAGE_KEY, LAST_PLAYERS_STORAGE_KEY, LAST_SETUP_STORAGE_KEY, STORAGE_KEY }
