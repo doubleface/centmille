@@ -75,8 +75,7 @@ describe('PlayerColumn', () => {
     )
 
     const progress = screen.getByTestId('progress-Alice')
-    expect(progress.textContent).toContain('Reste')
-    expect(progress.textContent).toContain('Palier 5k')
+    expect(progress.textContent).toContain('Reste 7,5k ⚑5k')
 
     rerender(
       <PlayerColumn

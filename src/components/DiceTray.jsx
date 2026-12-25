@@ -48,6 +48,7 @@ export const DiceTray = ({
   onRoll,
   onFinish,
   isLocked,
+  isGameOver = false,
   errorMessage,
   bombHolder = false,
   players = [],
@@ -247,7 +248,7 @@ export const DiceTray = ({
           {errorMessage}
         </p>
       ) : null}
-      {isLocked ? (
+      {isLocked && !isGameOver ? (
         <p className="dice-tray__hint">Terminez les confirmations avant de continuer.</p>
       ) : null}
       {offer ? (

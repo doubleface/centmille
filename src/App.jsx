@@ -505,6 +505,15 @@ export const App = () => {
           rowsByPlayer={rowsByPlayer}
           currentPlayer={currentPlayer}
           winner={winner}
+          winnerBanner={
+            <WinnerBanner
+              winner={winner}
+              players={snapshot?.players ?? []}
+              events={snapshot?.events ?? []}
+              onReplay={handleReplay}
+              onNewGame={handleResetGame}
+            />
+          }
           onRecordTurn={handleRecordTurn}
           onRecordBust={handleRecordBust}
           onUndo={handleUndo}
@@ -605,13 +614,6 @@ export const App = () => {
         isOpen={isLogOpen}
         events={snapshot?.events ?? []}
         onClose={() => setIsLogOpen(false)}
-      />
-      <WinnerBanner
-        winner={winner}
-        players={snapshot?.players ?? []}
-        events={snapshot?.events ?? []}
-        onReplay={hasGame ? handleReplay : null}
-        onNewGame={hasGame ? handleResetGame : null}
       />
     </main>
   )
