@@ -1744,6 +1744,16 @@ main:has(.sheet-screen--game) .pwa-update-banner {
   gap: 0.3rem;
 }
 
+.rules-version {
+  margin: 0;
+  padding: 0.35rem 1.25rem;
+  border-top: 1.5px dashed var(--rule);
+  font-family: 'Kalam', cursive;
+  font-size: 0.85rem;
+  color: var(--pencil);
+  text-align: center;
+}
+
 .event-log-list {
   list-style: none;
   margin: 0;

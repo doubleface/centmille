@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { resolveGameMode } from '../game/GameMode.js'
 import { useModalA11y } from '../hooks/useModalA11y.js'
+import { readVersionLabel } from '../pwa/appVersion.js'
 
 const MODE_LABELS = {
   'quick-10k': '⚡ Partie rapide (10 000)',
@@ -544,6 +545,12 @@ export function RulesModal({
             </section>
           </div>
         )}
+
+        {view === 'summary' ? (
+          <p className="rules-version" data-testid="rules-version">
+            {readVersionLabel()}
+          </p>
+        ) : null}
       </div>
     </div>
   )
